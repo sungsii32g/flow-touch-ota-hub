@@ -1,0 +1,25 @@
+{
+  "_comment": "SHIBURG WORKS Flow Touch - ESP32 Home WiFi & Rescue SoftAP Template",
+  "wifi_sta": {
+    "enabled": true,
+    "ssid": "YOUR_HOME_WIFI_SSID",
+    "password": "YOUR_WIFI_PASSWORD",
+    "hostname": "SHIBURG",
+    "connect_timeout_sec": 15,
+    "auto_reconnect": true
+  },
+  "fallback_ap": {
+    "enabled": true,
+    "ssid": "SHIBURG-FlowTouch",
+    "password": "12345678",
+    "channel": 11,
+    "ip": "192.168.4.1",
+    "disable_on_sta_connect": false
+  },
+  "mdns": {
+    "enabled": true,
+    "hostname": "SHIBURG",
+    "domain": "local",
+    "full_url": "http://SHIBURG.local"
+  }
+}

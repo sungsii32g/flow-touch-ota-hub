@@ -1,0 +1,21 @@
+{
+    "schema_version":  1,
+    "version":  "1.6.8",
+    "tag":  "v1.6.8",
+    "channel":  "stable",
+    "published_at":  "2026-11-29T13:38:08Z",
+    "min_nvs_schema":  1,
+    "sdk_abi":  "voca_rf_sdk_v1",
+    "firmware":  {
+                     "file":  "firmware_v1.6.8.bin",
+                     "url":  "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.6.8/firmware_v1.6.8.bin",
+                     "sha256":  "1e7f17b4b334275c65986ca683935817b090d8509c11b0b1b7d59e5dcea44ca3",
+                     "size":  1190064
+                 },
+    "littlefs":  {
+                     "file":  "littlefs_v1.6.8.bin",
+                     "url":  "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.6.8/littlefs_v1.6.8.bin",
+                     "sha256":  "7c3d4a2d2882bba7493a97807fd3f0488681efe8ddd0361d392c5c3b9790287e",
+                     "size":  3538944
+                 }
+}

@@ -1,0 +1,78 @@
+name: Build & Publish OTA Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v1.6.7)'
+        required: true
+        default: 'v1.6.7'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ota-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout public framework
+        uses: actions/checkout@v4
+
+      - name: Set up Python & PlatformIO
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/esp32-dispenser-gateway/platformio.ini') }}
+
+      - name: Install PlatformIO CLI
+        run: pip install -U platformio
+
+      - name: Build ESP32-S3 Firmware (linking libvoca_rf_sdk.a) & LittleFS
+        working-directory: firmware/esp32-dispenser-gateway
+        run: |
+          pio run
+          pio run -t buildfs
+
+      - name: Package OTA Artifacts & SHA256 Manifest
+        id: pkg
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          fi
+          mkdir -p dist
+          cp firmware/esp32-dispenser-gateway/.pio/build/esp32-s3-n16r8/firmware.bin "dist/firmware_${TAG}.bin"
+          cp firmware/esp32-dispenser-gateway/.pio/build/esp32-s3-n16r8/littlefs.bin "dist/littlefs_${TAG}.bin"
+          sha256sum "dist/firmware_${TAG}.bin" "dist/littlefs_${TAG}.bin" > "dist/SHA256SUMS.txt"
+          FW_SHA=$(sha256sum "dist/firmware_${TAG}.bin" | awk '{print $1}')
+          FS_SHA=$(sha256sum "dist/littlefs_${TAG}.bin" | awk '{print $1}')
+          FW_SIZE=$(stat -c%s "dist/firmware_${TAG}.bin")
+          FS_SIZE=$(stat -c%s "dist/littlefs_${TAG}.bin")
+          CH="stable"
+          if echo "$TAG" | grep -q -- "-rc\."; then CH="beta"; fi
+          export TAG FW_SHA FS_SHA FW_SIZE FS_SIZE CH
+          python3 -c 'import json,os; t=os.environ["TAG"]; m={"schema_version":1,"version":t.lstrip("v"),"tag":t,"channel":os.environ["CH"],"min_nvs_schema":1,"sdk_abi":"voca_rf_sdk_v1","firmware":{"file":f"firmware_{t}.bin","url":f"https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/{t}/firmware_{t}.bin","sha256":os.environ["FW_SHA"],"size":int(os.environ["FW_SIZE"])},"littlefs":{"file":f"littlefs_{t}.bin","url":f"https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/{t}/littlefs_{t}.bin","sha256":os.environ["FS_SHA"],"size":int(os.environ["FS_SIZE"])}}; open("dist/manifest.json","w").write(json.dumps(m,indent=2)); open(f"dist/manifest_{t}.json","w").write(json.dumps(m,indent=2))'
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+
+      - name: Publish GitHub Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.pkg.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ contains(steps.pkg.outputs.tag, '-rc.') }}
+          files: |
+            dist/manifest.json
+            dist/manifest_${{ steps.pkg.outputs.tag }}.json
+            dist/firmware_${{ steps.pkg.outputs.tag }}.bin
+            dist/littlefs_${{ steps.pkg.outputs.tag }}.bin
+            dist/SHA256SUMS.txt
