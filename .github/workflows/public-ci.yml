@@ -1,0 +1,41 @@
+name: Public Framework CI Check (Read-Only)
+
+on:
+  push:
+    branches:
+      - 'main'
+  pull_request:
+    branches:
+      - 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-public-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout public framework
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/esp32-dispenser-gateway/platformio.ini') }}
+
+      - name: Install PlatformIO CLI
+        run: pip install platformio
+
+      - name: Build ESP32-S3 Framework & LittleFS Check
+        working-directory: firmware/esp32-dispenser-gateway
+        run: |
+          pio run
+          pio run -t buildfs

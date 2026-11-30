@@ -4,3 +4,9 @@
 *.elf
 *.map
 *.log
+*.pem
+*.key
+*.enc
+*.dpapi
+_studio_keys/
+secrets/

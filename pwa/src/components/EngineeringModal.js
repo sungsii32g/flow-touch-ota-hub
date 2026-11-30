@@ -193,6 +193,25 @@
           }
         }
 
+        // --- Verified Cryptographic OTA Panel Controller (Stage 2) ---
+        const otaCtrl = window.FlowTouchOta
+          ? window.FlowTouchOta.createOtaPanelController({ ref, computed, dispenser: props.dispenser, audioHaptics })
+          : {
+              otaChannel: ref('stable'), otaConfirmChecked: ref(false), otaConfirmStage: ref(false),
+              otaActionMsg: ref(null), otaRebootReadyToReload: ref(false),
+              otaState: ref({ phase: 'IDLE', progress: 0, busy: false, current_version: '1.6.9', psram_ok: false }),
+              otaPhaseLabel: ref('待命'), shortHash: (s) => s || '-', formatBytesMB: () => '0 KB',
+              refreshOtaStatus: async () => {}, checkOtaNow: async () => {},
+              prepareOtaConfirm: () => {}, cancelOtaConfirm: () => {}, confirmAndInstallOta: async () => {},
+              reloadAppNow: () => {}, stopPolling: () => {}
+            };
+        watch(activeTab, (tabId) => {
+          if (tabId === 'ota') otaCtrl.refreshOtaStatus();
+        });
+        if (typeof onUnmounted === 'function') {
+          onUnmounted(() => otaCtrl.stopPolling());
+        }
+
         // Fetch /config/wifi_config.json on mount if available
         onMounted(async () => {
           try {
@@ -220,8 +239,9 @@
             // Ignore
           }
 
-          // Refresh NVS storage overview on mount when online
+          // Refresh NVS storage overview & OTA status on mount when online
           props.dispenser?.fetchStorageStatus?.();
+          otaCtrl.refreshOtaStatus?.();
         });
 
         // --- Persistent NVS Sync & Backup/Restore Tab ---
@@ -883,7 +903,8 @@
           isSyncingProfile, isExportingBackup, isImportingBackup, includeWifiPassInExport,
           backupActionMsg, importPreview, importFileName, importOptions,
           refreshStorageStatus, syncProfileNow, pushProfileNow, handleExportBackup,
-          handleBackupFileSelect, clearImportPreview, applyImportedBackup
+          handleBackupFileSelect, clearImportPreview, applyImportedBackup,
+          ...otaCtrl
         };
       },
       template: `
@@ -918,6 +939,7 @@
                 v-for="t in [
                   { id: 'wifi', name: '📶 區網 WiFi' },
                   { id: 'backup', name: '💾 備份與同步' },
+                  { id: 'ota', name: '🚀 安全更新' },
                   { id: 'rf_hardware', name: '📡 射頻硬體與溫度' },
                   { id: 'pairing', name: '無線配對' },
                   { id: 'filter', name: '更換濾芯' },
@@ -1252,6 +1274,137 @@
                         class="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-extrabold rounded-xl text-xs shadow-lg active:scale-95 transition cursor-pointer">
                         {{ isImportingBackup ? '寫入還原中...' : '⚡ 套用勾選項目並寫入硬體' }}
                       </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ========================================== -->
+              <!-- TAB: VERIFIED CRYPTOGRAPHIC OTA UPGRADE     -->
+              <!-- ========================================== -->
+              <div v-if="activeTab === 'ota'" class="space-y-4">
+                <div class="p-4 bg-gradient-to-r from-cyan-950/40 via-emerald-950/20 to-black border border-cyan-500/40 rounded-2xl space-y-3">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div class="flex items-center space-x-2">
+                        <h4 class="text-sm font-black text-white">🚀 官方簽章雲端安全更新 (Verified OTA)</h4>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          ES256 P-256
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-gray-400 mt-1">
+                        僅允許自 SHIBURG WORKS 官方 HTTPS 發布倉下載，須通過離線 ECDSA 數位簽章、防降級序號與 PSRAM 整包 SHA-256 核對才准寫入；原 NVS 累計出水量與 Wi-Fi 將保留。
+                      </p>
+                    </div>
+                    <div class="flex items-center space-x-2 shrink-0">
+                      <select v-model="otaChannel" :disabled="otaState.busy"
+                        class="px-2.5 py-2 bg-black/60 border border-white/15 rounded-xl text-xs text-white focus:border-cyan-400 focus:outline-none">
+                        <option value="stable">穩定正式版 (Stable)</option>
+                        <option value="beta">測試先行版 (Beta RC)</option>
+                      </select>
+                      <button @click="checkOtaNow" :disabled="otaState.busy"
+                        class="px-3.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 rounded-xl text-xs font-bold text-cyan-300 cursor-pointer disabled:opacity-50 whitespace-nowrap transition">
+                        {{ otaState.phase === 'CHECKING' ? '驗證簽章中...' : '🔍 檢查官方簽章更新' }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div class="p-2.5 bg-black/40 rounded-xl border border-white/5">
+                      <div class="text-[10px] text-gray-400">目前韌體版號</div>
+                      <div class="font-mono font-bold text-cyan-300 mt-0.5">v{{ otaState.current_version }}</div>
+                    </div>
+                    <div class="p-2.5 bg-black/40 rounded-xl border border-white/5">
+                      <div class="text-[10px] text-gray-400">防降級安全地板</div>
+                      <div class="font-mono font-bold text-white mt-0.5">#{{ otaState.min_security_version || otaState.current_security_version }}</div>
+                    </div>
+                    <div class="p-2.5 bg-black/40 rounded-xl border border-white/5">
+                      <div class="text-[10px] text-gray-400">8MB PSRAM 預檢緩衝</div>
+                      <div class="font-mono font-bold mt-0.5" :class="otaState.psram_ok ? 'text-emerald-400' : 'text-amber-300'">
+                        {{ otaState.psram_ok ? formatBytesMB(otaState.free_psram_bytes) : '未偵測' }}
+                      </div>
+                    </div>
+                    <div class="p-2.5 bg-black/40 rounded-xl border border-white/5">
+                      <div class="text-[10px] text-gray-400">最近更新狀態</div>
+                      <div class="font-mono font-bold text-gray-200 mt-0.5 truncate">{{ otaState.last_event || 'NONE' }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Feedback & Live Progress -->
+                <div v-if="otaActionMsg"
+                  class="p-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-2"
+                  :class="otaActionMsg.type === 'error' ? 'bg-red-950/50 border-red-500/40 text-red-300' : (otaActionMsg.type === 'success' ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-cyan-950/40 border-cyan-500/40 text-cyan-200')">
+                  <span>{{ otaActionMsg.text }}</span>
+                  <div class="flex items-center space-x-2 shrink-0">
+                    <button v-if="otaRebootReadyToReload" @click="reloadAppNow"
+                      class="px-3 py-1 bg-emerald-500 text-black font-bold rounded-lg text-[11px] cursor-pointer">
+                      立即重載介面
+                    </button>
+                    <button @click="otaActionMsg = null" class="text-xs opacity-70 hover:opacity-100 cursor-pointer">✕</button>
+                  </div>
+                </div>
+
+                <div v-if="otaState.busy || otaState.phase === 'REBOOTING'"
+                  class="p-4 bg-black/50 border border-cyan-500/40 rounded-2xl space-y-2.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-cyan-300">{{ otaPhaseLabel }}</span>
+                    <span class="font-mono font-black text-white">{{ otaState.progress }}%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-black/70 rounded-full overflow-hidden border border-white/10">
+                    <div class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300"
+                      :style="{ width: otaState.progress + '%' }"></div>
+                  </div>
+                </div>
+
+                <!-- Verified Candidate Card + Standard Confirmation -->
+                <div v-if="otaState.candidate && otaState.manifest_verified"
+                  class="p-4 bg-white/[0.03] border border-emerald-500/40 rounded-2xl space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                    <div class="flex items-center space-x-2">
+                      <span class="text-sm font-black text-white">{{ otaState.candidate.tag }}</span>
+                      <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+                        🛡️ Verified by SHIBURG WORKS ({{ otaState.candidate.key_id }})
+                      </span>
+                    </div>
+                    <span class="text-[11px] font-mono text-gray-300">sec_ver: {{ otaState.candidate.security_version }}</span>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono text-gray-300 bg-black/40 p-3 rounded-xl border border-white/5">
+                    <div>Firmware ({{ formatBytesMB(otaState.candidate.fw_size) }}): <span class="text-cyan-300">{{ shortHash(otaState.candidate.fw_sha256) }}</span></div>
+                    <div>LittleFS ({{ formatBytesMB(otaState.candidate.fs_size) }}): <span class="text-cyan-300">{{ shortHash(otaState.candidate.fs_sha256) }}</span></div>
+                  </div>
+
+                  <div v-if="otaState.update_available" class="space-y-3 pt-1">
+                    <label class="flex items-start space-x-2.5 text-xs text-gray-200 cursor-pointer">
+                      <input type="checkbox" v-model="otaConfirmChecked" :disabled="otaState.busy"
+                        class="mt-0.5 rounded bg-black/60 border-white/20 text-cyan-400">
+                      <span>我已確認現場無人取水，並同意更新期間暫停出水與工程操作，寫入驗證完成後自動重啟（預設高溫鎖與 NVS 設定將自動保留）。</span>
+                    </label>
+
+                    <div v-if="!otaConfirmStage" class="flex justify-end">
+                      <button @click="prepareOtaConfirm" :disabled="otaState.busy || dispenser?.isDispensing?.value || dispenser?.isHeating?.value"
+                        class="px-4 py-2 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-black font-extrabold rounded-xl text-xs shadow-lg active:scale-95 transition cursor-pointer disabled:opacity-40">
+                        🛡️ 準備驗證並安裝更新 ({{ otaState.candidate.tag }})
+                      </button>
+                    </div>
+
+                    <!-- Standard Double Confirmation Prompt -->
+                    <div v-else class="p-3 bg-amber-950/40 border border-amber-400/50 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="text-xs text-amber-200">
+                        <div class="font-bold">⚠️ 二次安全確認：即將升級至 {{ otaState.candidate.tag }}</div>
+                        <div class="text-[11px] opacity-80 mt-0.5">過程中請勿拔除 USB-C / 主機電源；若檢驗異常系統將自動保留原版本。</div>
+                      </div>
+                      <div class="flex items-center space-x-2 shrink-0">
+                        <button @click="cancelOtaConfirm"
+                          class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-gray-200 cursor-pointer">
+                          取消
+                        </button>
+                        <button @click="confirmAndInstallOta"
+                          class="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs cursor-pointer">
+                          ⚡ 確認立即寫入更新
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

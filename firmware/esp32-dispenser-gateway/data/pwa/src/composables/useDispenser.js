@@ -8,6 +8,7 @@ import { useWebSocket } from './useWebSocket.js';
 import { useWatchdog } from './useWatchdog.js';
 import { audioHaptics } from '../assets/audio-haptics.js';
 import '../assets/profile-backup.js';
+import '../assets/ota-client.js';
 
 export const DASHBOARD_STYLES = [
   { id: 'classic', name: '經典水波', icon: '🌊', badge: '原版', desc: '動態流體圓環與完整微調' },
@@ -599,6 +600,69 @@ export function useDispenser() {
     return { ok: true, online: false, restored: restoredLocal, wifiReconnecting: false, summary: parsed.summary };
   }
 
+  // --- Verified Cryptographic OTA Control (Stage 2) ---
+  const otaStatus = ref(
+    (typeof window !== 'undefined' && window.FlowTouchOta)
+      ? window.FlowTouchOta.normalizeOtaStatus({})
+      : { phase: 'IDLE', channel: 'stable', progress: 0, busy: false, current_version: '1.6.9', psram_ok: false, candidate: null }
+  );
+
+  async function fetchOtaStatus() {
+    if (isSimulationMode.value || typeof fetch !== 'function') return otaStatus.value;
+    try {
+      const res = await fetch('/api/ota/status', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const norm = window.FlowTouchOta ? window.FlowTouchOta.normalizeOtaStatus(data) : data;
+        otaStatus.value = norm;
+        return norm;
+      }
+    } catch (e) { }
+    return otaStatus.value;
+  }
+
+  async function checkOtaUpdates(channel = 'stable') {
+    if (isSimulationMode.value || typeof fetch !== 'function') {
+      return { ok: false, error: '目前為離線模擬模式，請連線家用 Wi-Fi 與實體閘道後再檢查官方更新。' };
+    }
+    try {
+      const res = await fetch('/api/ota/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: channel === 'beta' ? 'beta' : 'stable' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.message || `檢查更新請求遭拒 (HTTP ${res.status})` };
+      }
+      await fetchOtaStatus();
+      return { ok: true, ...data };
+    } catch (e) {
+      return { ok: false, error: e.message || '網路連線失敗' };
+    }
+  }
+
+  async function startVerifiedOtaInstall(expectedTag, confirmed = false) {
+    if (isSimulationMode.value || typeof fetch !== 'function') {
+      return { ok: false, error: '離線模擬模式無法執行燒錄。' };
+    }
+    try {
+      const res = await fetch('/api/ota/install', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: Boolean(confirmed), expected_tag: String(expectedTag || '') })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.message || `無法啟動 OTA 寫入 (HTTP ${res.status})` };
+      }
+      await fetchOtaStatus();
+      return { ok: true, ...data };
+    } catch (e) {
+      return { ok: false, error: e.message || 'OTA 啟動請求失敗' };
+    }
+  }
+
   watch(
     () => ws.isConnected.value,
     (connected) => {
@@ -1107,6 +1171,10 @@ export function useDispenser() {
     exportBackupConfig,
     parseBackupPreview,
     importBackupConfig,
+    otaStatus,
+    fetchOtaStatus,
+    checkOtaUpdates,
+    startVerifiedOtaInstall,
     themeColor,
     themeGlowClass,
     isDispensing,

@@ -53,6 +53,8 @@
 
 
 #include "voca_rf_sdk.h"
+#include "app_version.h"
+#include "ota_manager.h"
 #include "status_rgb.h"
 
 // System States definition
@@ -542,11 +544,72 @@ void loadAllPersistentConfig() {
   }
 
   StatusRGB.setEnabled(g_rgb_enabled);
+
+  // Post-OTA LittleFS resync: if LittleFS was just replaced, mirror NVS truth back onto FS
+  String justUpdatedTag = otaConsumeJustUpdatedTag(g_prefs, NVS_NAMESPACE);
+  if (!justUpdatedTag.isEmpty()) {
+    saveFilterUsage();
+    saveRgbConfig(g_rgb_enabled);
+    saveSafetyConfig(g_scald_lock_enabled);
+    saveCalibFactorConfig(g_saved_calib_factor);
+    saveWifiConfig(g_wifi_cfg);
+    if (!g_ui_profile_json.isEmpty()) {
+      writeRawToLittleFS("/config/ui_profile.json", g_ui_profile_json);
+    }
+    log_i("[OTA] Post-update (%s) NVS -> LittleFS mirror restore completed.",
+          justUpdatedTag.c_str());
+  }
+
   log_i("[NVS] Config loaded: total_ml=%u, scald=%d, rgb=%d, calib=%u, "
         "wifi_ssid=%s, ui_rev=%u (ui_len=%u)",
         g_total_dispensed_ml, g_scald_lock_enabled, g_rgb_enabled,
         g_saved_calib_factor, g_wifi_cfg.sta_ssid.c_str(), g_ui_profile_rev,
         (unsigned)g_ui_profile_json.length());
+}
+
+static bool otaIsSafeRuntimeState() {
+  return g_system_state == STATE_STANDBY && !voca_is_dispensing() &&
+         !voca_is_oem_dispensing();
+}
+
+static void otaPrepareStopRuntime() {
+  executeStop("OTA_PRE_LOCK");
+}
+
+static void buildOtaStatusJson(JsonDocument &doc) {
+  OtaStatusSnapshot snap;
+  otaGetStatus(snap);
+  doc["status"] = "OK";
+  doc["phase"] = snap.phase;
+  doc["channel"] = snap.channel;
+  doc["progress"] = snap.progress;
+  doc["busy"] = snap.busy;
+  doc["update_available"] = snap.update_available;
+  doc["manifest_verified"] = snap.manifest_verified;
+  doc["safety_blocked"] = snap.safety_blocked;
+  doc["psram_ok"] = snap.psram_ok;
+  doc["free_psram_bytes"] = snap.free_psram_bytes;
+  doc["current_version"] = snap.current_version;
+  doc["current_security_version"] = snap.current_security_version;
+  doc["min_security_version"] = snap.min_security_version;
+  doc["sdk_abi"] = FLOW_TOUCH_SDK_ABI;
+  doc["last_error"] = snap.last_error;
+  doc["last_event"] = snap.last_event;
+
+  if (snap.candidate_tag[0] != '\0') {
+    JsonObject cand = doc["candidate"].to<JsonObject>();
+    cand["tag"] = snap.candidate_tag;
+    cand["version"] = snap.candidate_version;
+    cand["security_version"] = snap.candidate_security_version;
+    cand["channel"] = snap.candidate_channel;
+    cand["key_id"] = snap.candidate_key_id;
+    cand["fw_sha256"] = snap.candidate_fw_sha256;
+    cand["fw_size"] = snap.candidate_fw_size;
+    cand["fs_sha256"] = snap.candidate_fs_sha256;
+    cand["fs_size"] = snap.candidate_fs_size;
+  } else {
+    doc["candidate"] = nullptr;
+  }
 }
 
 // Multi-packet safe HTTP JSON body accumulator (AsyncWebServer auto-frees _tempObject)
@@ -671,6 +734,14 @@ void broadcastTelemetry() {
       g_calib_runtime_overridden ? voca_get_calib_factor() : g_saved_calib_factor;
   doc["ui_rev"] = g_ui_profile_rev;
   doc["nvs_enabled"] = true;
+  OtaStatusSnapshot otaSnap;
+  otaGetStatus(otaSnap);
+  doc["fw_version"] = FLOW_TOUCH_VERSION;
+  doc["security_version"] = FLOW_TOUCH_SECURITY_VERSION;
+  doc["ota_phase"] = otaSnap.phase;
+  doc["ota_progress"] = otaSnap.progress;
+  doc["ota_busy"] = otaSnap.busy;
+  doc["ota_last_event"] = otaSnap.last_event;
   if (g_error_code != 0) {
     doc["error_code"] = g_error_code;
   } else {
@@ -781,7 +852,9 @@ void handleWsMessage(void *arg, uint8_t *data, size_t len,
       const char *reason = doc["reason"] | "USER_CLICK";
       executeStop(reason);
     } else if (strcmp(cmd, "WAKEUP") == 0 || strcmp(cmd, "wakeup") == 0) {
-      if (g_system_state == STATE_DISPENSING || g_system_state == STATE_HEATING) {
+      if (otaIsBusy()) {
+        log_w("[WS] Suppressed wakeup during OTA update.");
+      } else if (g_system_state == STATE_DISPENSING || g_system_state == STATE_HEATING) {
         log_w("[WS] Client requested wakeup while dispensing. Suppressing A1 packet to maintain continuous flow.");
       } else {
         log_i("[WS] Client requested host wakeup & temperature sync.");
@@ -819,6 +892,10 @@ void handleWsMessage(void *arg, uint8_t *data, size_t len,
       serializeJson(resp, out);
       client->text(out);
     } else if (strcmp(cmd, "TEST_RF_BURST") == 0) {
+      if (otaIsBusy()) {
+        client->text("{\"type\":\"TEST_RF_RESULT\",\"success\":false,\"error\":\"OTA_BUSY\"}");
+        return;
+      }
       uint8_t count = doc["repeats"] | 40;
       uint8_t test_type =
           doc["test_type"] | 0; // 0=STOP, 1=28C, 2=60C, 3=85C, 4=95C,
@@ -841,6 +918,17 @@ void handleWsMessage(void *arg, uint8_t *data, size_t len,
       const char *action = doc["action"];
       if (!action)
         return;
+      if (otaIsBusy()) {
+        JsonDocument busyDoc;
+        busyDoc["type"] = "ENGINEERING_RESULT";
+        busyDoc["action"] = action;
+        busyDoc["success"] = false;
+        busyDoc["error"] = "OTA_BUSY";
+        String out;
+        serializeJson(busyDoc, out);
+        client->text(out);
+        return;
+      }
       log_i("[WS] Engineering command received: action=%s", action);
 
       JsonDocument resp;
@@ -934,6 +1022,10 @@ void handleWsMessage(void *arg, uint8_t *data, size_t len,
 // Start Dispensing Routine
 void startDispense(uint8_t temp, uint32_t volume, bool continuous,
                    const String &token) {
+  if (otaIsBusy()) {
+    log_w("[DISPENSE] Rejected: Signed OTA update is currently running!");
+    return;
+  }
   // Re-entrancy guard: Reject duplicate dispense command if water is already dispensing/heating or OEM remote active
   if (g_system_state == STATE_DISPENSING || g_system_state == STATE_HEATING || voca_is_oem_dispensing()) {
     log_w("[DISPENSE] Rejected: Water dispenser is already active (Re-entrancy blocked, state=%d, oem=%d)!",
@@ -1018,6 +1110,8 @@ void setupNetworkAndServices() {
     log_i("[LittleFS] Mounted successfully.");
   }
   loadAllPersistentConfig();
+  otaInitOnBoot(g_prefs, NVS_NAMESPACE, otaIsSafeRuntimeState,
+                otaPrepareStopRuntime);
 
   const bool sta_enabled = g_wifi_cfg.sta_enabled;
   const String &sta_ssid = g_wifi_cfg.sta_ssid;
@@ -1132,6 +1226,10 @@ void setupNetworkAndServices() {
 
   // 6. Root Route Handler with Fallback Rescue Page
   webServer.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (otaIsFlashingFs()) {
+      request->send(503, "text/plain", "OTA Updating LittleFS, Rebooting Shortly...");
+      return;
+    }
     if (LittleFS.exists("/pwa/index.html")) {
       request->send(LittleFS, "/pwa/index.html", "text/html");
     } else if (LittleFS.exists("/index.html")) {
@@ -1331,7 +1429,21 @@ void setupNetworkAndServices() {
     request->redirect("http://192.168.4.1/");
   });
 
-  // 靜態資源長效快取優化 (A-2)：第三方庫與多媒體資產快取 7 天，入口與 SW 即時驗證
+  // 靜態資源快取策略：核心業務元件必須每次檢驗 ETag/Revalidate（防止 OTA 後瀏覽器殘留舊 JS），重型靜態資源快取 7 天
+  webServer.serveStatic("/pwa/src/components/", LittleFS, "/pwa/src/components/")
+      .setCacheControl("no-cache, must-revalidate");
+  webServer.serveStatic("/src/components/", LittleFS, "/pwa/src/components/")
+      .setCacheControl("no-cache, must-revalidate");
+  webServer.serveStatic("/pwa/src/composables/", LittleFS, "/pwa/src/composables/")
+      .setCacheControl("no-cache, must-revalidate");
+  webServer.serveStatic("/src/composables/", LittleFS, "/pwa/src/composables/")
+      .setCacheControl("no-cache, must-revalidate");
+  webServer.serveStatic("/pwa/src/assets/profile-backup.js", LittleFS,
+                        "/pwa/src/assets/profile-backup.js")
+      .setCacheControl("no-cache, must-revalidate");
+  webServer.serveStatic("/src/assets/profile-backup.js", LittleFS,
+                        "/pwa/src/assets/profile-backup.js")
+      .setCacheControl("no-cache, must-revalidate");
   webServer.serveStatic("/pwa/src/", LittleFS, "/pwa/src/")
       .setCacheControl("public, max-age=604800, immutable");
   webServer.serveStatic("/src/", LittleFS, "/pwa/src/")
@@ -1637,9 +1749,93 @@ void setupNetworkAndServices() {
         doc["calib_factor"] = g_saved_calib_factor;
         doc["wifi_sta_ssid"] = g_wifi_cfg.sta_ssid;
         doc["wifi_hostname"] = g_wifi_cfg.hostname;
+        doc["firmware_version"] = FLOW_TOUCH_VERSION;
+        doc["security_version"] = FLOW_TOUCH_SECURITY_VERSION;
         String out;
         serializeJson(doc, out);
         request->send(200, "application/json", out);
+      });
+
+  // Verified Cryptographic OTA Status & Upgrade REST APIs (Stage 2)
+  webServer.on("/api/ota/status", HTTP_GET, [](AsyncWebServerRequest *request) {
+    JsonDocument doc;
+    buildOtaStatusJson(doc);
+    String out;
+    serializeJson(doc, out);
+    request->send(200, "application/json", out);
+  });
+
+  webServer.on(
+      "/api/ota/check", HTTP_POST, [](AsyncWebServerRequest *request) {}, NULL,
+      [](AsyncWebServerRequest *request, uint8_t *data, size_t len,
+         size_t index, size_t total) {
+        String rawBody;
+        if (total > 0) {
+          if (!accumulateHttpJsonBody(request, data, len, index, total, rawBody)) {
+            return;
+          }
+        }
+        String channel = "stable";
+        if (!rawBody.isEmpty()) {
+          JsonDocument doc;
+          if (deserializeJson(doc, rawBody) == DeserializationError::Ok) {
+            String reqCh = doc["channel"] | "stable";
+            if (reqCh == "beta") {
+              channel = "beta";
+            }
+          }
+        }
+        if (WiFi.status() != WL_CONNECTED) {
+          request->send(409, "application/json",
+                        "{\"status\":\"ERROR\",\"message\":\"STA offline: please connect Home WiFi before checking cloud OTA\"}");
+          return;
+        }
+        if (!otaStartCheck(channel.c_str())) {
+          request->send(409, "application/json",
+                        "{\"status\":\"ERROR\",\"message\":\"OTA check/install already running\"}");
+          return;
+        }
+        JsonDocument resDoc;
+        resDoc["status"] = "ACCEPTED";
+        resDoc["channel"] = channel;
+        String out;
+        serializeJson(resDoc, out);
+        request->send(202, "application/json", out);
+      });
+
+  webServer.on(
+      "/api/ota/install", HTTP_POST, [](AsyncWebServerRequest *request) {}, NULL,
+      [](AsyncWebServerRequest *request, uint8_t *data, size_t len,
+         size_t index, size_t total) {
+        String rawBody;
+        if (!accumulateHttpJsonBody(request, data, len, index, total, rawBody)) {
+          return;
+        }
+        JsonDocument doc;
+        if (deserializeJson(doc, rawBody) != DeserializationError::Ok) {
+          request->send(400, "application/json",
+                        "{\"status\":\"ERROR\",\"message\":\"Invalid JSON\"}");
+          return;
+        }
+        // Zero external URL acceptance: device ONLY installs cached ECDSA-verified candidate from pinned GitHub origin
+        bool confirmed = doc["confirm"] | false;
+        String expectedTag = doc["expected_tag"] | "";
+        String errMsg;
+        if (!otaStartInstall(expectedTag.c_str(), confirmed, errMsg)) {
+          JsonDocument errDoc;
+          errDoc["status"] = "ERROR";
+          errDoc["message"] = errMsg;
+          String out;
+          serializeJson(errDoc, out);
+          request->send(409, "application/json", out);
+          return;
+        }
+        JsonDocument resDoc;
+        resDoc["status"] = "ACCEPTED";
+        resDoc["expected_tag"] = expectedTag;
+        String out;
+        serializeJson(resDoc, out);
+        request->send(202, "application/json", out);
       });
 
   // Shared UI Profile Sync APIs (temp/volume presets, default indices, recipes)
@@ -1732,7 +1928,7 @@ void setupNetworkAndServices() {
         doc["status"] = "OK";
         doc["schema"] = "voca_flow_touch_backup";
         doc["schema_version"] = 1;
-        doc["firmware_version"] = "1.6.7";
+        doc["firmware_version"] = FLOW_TOUCH_VERSION;
         doc["nvs_namespace"] = NVS_NAMESPACE;
         doc["exported_at_uptime_ms"] = millis();
         doc["wifi_password_included"] = includeWifiPass;
@@ -1915,7 +2111,7 @@ void setup() {
 
   log_i("\n==============================================");
   log_i("  SHIBURG WORKS - Flow Touch Gateway (ESP32-S3)");
-  log_i("  Framework Version: 1.6.8 (FlowTouch SDK)");
+  log_i("  Framework Version: 1.6.9 (FlowTouch SDK)");
   log_i("==============================================");
 
   // Physical Emergency Button (GPIO 0)
@@ -1965,6 +2161,9 @@ void setup() {
     }
     broadcastTelemetry();
   });
+
+  // 4. Mark running app valid & advance NVS anti-rollback floor after core init completes cleanly
+  otaConfirmBootSuccess(g_prefs, NVS_NAMESPACE);
 }
 
 void loop() {

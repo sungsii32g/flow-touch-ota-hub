@@ -4,7 +4,7 @@
  * Copyright (C) 2026 SHIBURG WORKS. All Rights Reserved.
  */
 
-const CACHE_NAME = 'flow-touch-shiburg-v1.6.7';
+const CACHE_NAME = 'flow-touch-shiburg-v1.6.9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS_TO_CACHE = [
   './src/assets/tailwind.cdn.js',
   './src/assets/audio-haptics.js',
   './src/assets/profile-backup.js',
+  './src/assets/ota-client.js',
   './src/assets/voice/start.mp3',
   './src/assets/voice/heating.mp3',
   './src/assets/voice/done.mp3',
@@ -33,7 +34,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Pre-caching offline assets v1.6.7...');
+      console.log('[SW] Pre-caching offline assets v1.6.9...');
       return cache.addAll(ASSETS_TO_CACHE);
     }).catch(err => {
       console.warn('[SW] Pre-cache error:', err);

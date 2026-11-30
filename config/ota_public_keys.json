@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "algorithm": "ECDSA-P256-SHA256",
+  "jws_alg": "ES256",
+  "payload_format": "SHIBURG-OTA-V1",
+  "active_key_id": "k1",
+  "keys": {
+    "k1": {
+      "role": "primary",
+      "status": "active",
+      "fingerprint_sha256": "8368495a3c91e09f56da8f91cb2139c9a9be0be1d05d73719707b7e890417c11",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEo6h9NLzZ1kFnKAF9HDahKaT4oQFk\nCUpWUmyvLKFIeNff/f27931vI5h8n9gTjBb4gDXbYhBaaXCQs4gZcllaKg==\n-----END PUBLIC KEY-----\n"
+    },
+    "k2": {
+      "role": "recovery",
+      "status": "standby",
+      "fingerprint_sha256": "abac5d73276f574571f41b3b5cf0694d6fe3e77f716f0ad6e0dc5aed3496932c",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEC12fLI0RLatbtiLIsMWJxogBrMvh\n5Q+U9ijCtNlS/x/8rf49Hl6SaVSk5YKArbcZqEb5KdU/2UAZe3UJWFcfIg==\n-----END PUBLIC KEY-----\n"
+    }
+  }
+}
