@@ -4,6 +4,14 @@
 
 ---
 
+## 系統運作架構 (System Architecture)
+
+<p align="center">
+  <img src="./references/photos/系統運作架構示意圖.jpg" width="100%" alt="Flow Touch 系統運作架構示意圖" />
+</p>
+
+---
+
 ## 架構定位（Open Application Framework + Closed Binary RF SDK + Signed OTA）
 
 本倉庫專責對外提供 **可直接編譯、二次擴充控制介面與經數位簽章驗證之 OTA 雲端升級** 框架：
