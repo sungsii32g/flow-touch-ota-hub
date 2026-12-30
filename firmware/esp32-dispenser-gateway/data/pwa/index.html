@@ -80,6 +80,12 @@
     }
 
     /* Custom Global Glassmorphism & OLED Styling */
+    html,
+    body {
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
     body {
       background-color: #07080B;
       color: #E2E8F0;
@@ -87,6 +93,25 @@
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
+    }
+
+    .controller-shell {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
     /* Custom subtle glass panel */
@@ -128,10 +153,13 @@
 
 <body
   class="bg-obsidian min-h-screen text-slate-100 flex flex-col font-sans bg-grid antialiased selection:bg-cyan-500 selection:text-black overflow-x-hidden">
-  <div id="app" v-cloak class="flex-1 flex flex-col w-full max-w-full overflow-x-hidden relative">
+  <div id="app" v-cloak
+    :class="layout.isControllerMode
+      ? ('controller-shell w-full max-w-full flex relative ' + (layout.isLandscape ? 'flex-row' : 'flex-col'))
+      : 'flex-1 flex flex-col w-full max-w-full overflow-x-hidden relative min-h-screen'">
 
-    <!-- Top Luxury Header Bar (Mobile 2-Row Clean Toolbar / Tablet-Desktop Single Row) -->
-    <header
+    <!-- Top Luxury Header Bar (Desktop Web Workstation Mode) -->
+    <header v-if="!layout.isControllerMode"
       class="w-full max-w-full border-b border-white/5 bg-black/70 backdrop-blur-xl sticky top-0 z-30 px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-1.5 gap-x-2">
       <!-- Brand Identity (Row 1 Left on Mobile) -->
       <div class="flex items-center space-x-1.5 sm:space-x-2.5 min-w-0 shrink sm:order-1">
@@ -219,9 +247,17 @@
         </button>
       </div>
 
-      <!-- Primary Quick Action Toolbar (Row 2 Full-Width 4-Equal Grid on Mobile <640px, Single-Row Inline Right on >=640px) -->
+      <!-- Primary Quick Action Toolbar (Row 2 Full-Width on Mobile <640px, Single-Row Inline Right on >=640px) -->
       <div
-        class="w-full sm:w-auto grid grid-cols-4 sm:flex sm:items-center gap-1.5 sm:order-4 pt-1.5 sm:pt-0 border-t border-white/5 sm:border-t-0">
+        class="w-full sm:w-auto grid grid-cols-5 sm:flex sm:items-center gap-1.5 sm:order-4 pt-1.5 sm:pt-0 border-t border-white/5 sm:border-t-0">
+        <!-- Switch to Pure Controller Mode (Desktop 1-click Kiosk) -->
+        <button @click.stop="enterControllerMode"
+          class="flex items-center justify-center space-x-1 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm cursor-pointer bg-emerald-950/40 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400 whitespace-nowrap"
+          title="切換至全螢幕純控制器介面 (隱藏網頁頁首與頁尾)">
+          <span>🎛️</span>
+          <span class="hidden sm:inline">控制器</span>
+        </button>
+
         <!-- Style & Voice Quick Drawer Button (切換面板與語音) -->
         <button @click.stop="openStyleModal"
           class="flex items-center justify-center space-x-1 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm cursor-pointer bg-purple-950/40 border-purple-400/50 text-purple-200 hover:bg-purple-500/20 hover:border-purple-300 whitespace-nowrap"
@@ -263,8 +299,8 @@
       </div>
     </header>
 
-    <!-- Simulation Mode Information Ribbon -->
-    <div v-if="dispenser.isSimulationMode.value"
+    <!-- Simulation Mode Information Ribbon (Desktop Web Mode Only) -->
+    <div v-if="!layout.isControllerMode && dispenser.isSimulationMode.value"
       class="w-full bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 flex items-center justify-between text-[11px] text-amber-300 backdrop-blur-md select-none">
       <div class="flex items-center space-x-2">
         <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
@@ -276,44 +312,323 @@
       </button>
     </div>
 
+    <!-- Controller Mode: Landscape Left Hardware Rail (Dedicated Appliance Feel) -->
+    <aside v-if="layout.isControllerMode && layout.isLandscape"
+      class="w-[58px] sm:w-[66px] shrink-0 h-full bg-black/90 border-r border-white/10 backdrop-blur-xl flex flex-col items-center justify-between py-2 px-1 z-30 select-none">
+      <!-- Top Cluster: Logo, Mode LED & S3 Temp -->
+      <div class="flex flex-col items-center space-y-1.5 w-full">
+        <button @click.stop="openControllerDrawer"
+          class="w-8 h-8 rounded-lg overflow-hidden p-[1px] bg-gradient-to-br from-cyan-400 via-amber-400 to-rose-500 shadow-[0_0_12px_rgba(0,229,255,0.3)] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition"
+          title="開啟控制器選單">
+          <img src="./src/assets/logo.png" alt="SHIBURG WORKS"
+            class="w-full h-full object-cover rounded-[7px]" />
+        </button>
+
+        <button @click.stop="dispenser.toggleSimulationMode"
+          class="w-full py-1 px-0.5 rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold cursor-pointer active:scale-95 transition"
+          :class="!dispenser.isSimulationMode.value
+            ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+            : 'bg-amber-950/50 border-amber-500/40 text-amber-300'"
+          :title="!dispenser.isSimulationMode.value ? '實體已連線 (點擊切換模擬)' : '模擬模式 (點擊切換實體)'">
+          <span class="w-2 h-2 rounded-full"
+            :class="!dispenser.isSimulationMode.value ? 'bg-emerald-400' : 'bg-amber-400 animate-ping'"></span>
+          <span class="leading-none">{{ !dispenser.isSimulationMode.value ? '實體' : '模擬' }}</span>
+        </button>
+
+        <button @click.stop="openEngineeringConsole('rf_hardware')"
+          class="w-full py-0.5 rounded-md bg-cyan-950/30 border border-cyan-500/25 text-[9px] font-mono text-cyan-300 cursor-pointer active:scale-95 transition"
+          :title="'ESP32-S3 核心溫度: ' + (dispenser.telemetry.s3_chip_temp_c || '42.0') + '°C'">
+          {{ dispenser.telemetry.s3_chip_temp_c || '42' }}°
+        </button>
+
+        <button v-if="dispenser.telemetry.error_code !== 0"
+          @click.stop="openEngineeringConsole('diagnostics')"
+          class="w-full py-0.5 rounded-md bg-red-950/80 border border-red-500 text-[9px] font-mono font-bold text-red-200 animate-pulse cursor-pointer"
+          title="查看故障診斷">
+          {{ dispenser.currentErrorCodeString.value || dispenser.currentErrorCodeString }}
+        </button>
+      </div>
+
+      <!-- Middle Cluster: Core Appliance Actions -->
+      <div class="flex flex-col items-center space-y-1.5 w-full">
+        <button @click.stop="openStyleModal"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border border-purple-400/35 bg-purple-950/35 text-purple-200 hover:bg-purple-500/20 active:scale-95 transition cursor-pointer"
+          :title="'目前樣式: ' + currentStyleMeta.name + ' (點擊切換 6 款面板)'">
+          <span class="text-sm leading-none">{{ currentStyleMeta.icon }}</span>
+          <span class="leading-none">樣式</span>
+        </button>
+
+        <button @click.stop="openRecipesModal"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border border-amber-500/35 bg-amber-950/35 text-amber-200 hover:bg-amber-500/20 active:scale-95 transition cursor-pointer"
+          title="智能調飲腳本">
+          <span class="text-sm leading-none">☕</span>
+          <span class="leading-none">腳本</span>
+        </button>
+
+        <button @click.stop="toggleSound"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border active:scale-95 transition cursor-pointer"
+          :class="dispenser.soundMode.value === 'voice'
+            ? 'bg-cyan-500/15 border-cyan-400/45 text-cyan-200'
+            : (dispenser.soundMode.value === 'sfx'
+              ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+              : 'bg-white/5 border-white/10 text-gray-400')"
+          :title="dispenser.soundMode.value === 'voice' ? '語音＋音效' : (dispenser.soundMode.value === 'sfx' ? '僅音效' : '靜音')">
+          <span class="text-sm leading-none">{{ dispenser.soundMode.value === 'voice' ? '🔊' : (dispenser.soundMode.value === 'sfx' ? '🔔' : '🔇') }}</span>
+          <span class="leading-none">{{ dispenser.soundMode.value === 'voice' ? '語音' : (dispenser.soundMode.value === 'sfx' ? '音效' : '靜音') }}</span>
+        </button>
+
+        <button @click.stop="openEngineeringConsole()"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border border-cyan-500/35 bg-cyan-950/35 text-cyan-200 hover:bg-cyan-500/20 active:scale-95 transition cursor-pointer"
+          title="工程模式與設定">
+          <span class="text-sm leading-none">⚙️</span>
+          <span class="leading-none">工程</span>
+        </button>
+      </div>
+
+      <!-- Bottom Cluster: Fullscreen & Menu Drawer -->
+      <div class="flex flex-col items-center space-y-1.5 w-full">
+        <button v-if="!(isAppInstalled && !layout.canUseFullscreen)"
+          @click.stop="toggleFullscreen"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border border-white/15 bg-white/5 text-gray-200 hover:bg-white/15 active:scale-95 transition cursor-pointer"
+          :title="layout.isFullscreen ? '退出全螢幕' : '進入全螢幕控制器'">
+          <span class="text-sm leading-none">{{ layout.isFullscreen ? '🗗' : '⛶' }}</span>
+          <span class="leading-none">{{ layout.isFullscreen ? '退出' : '全螢幕' }}</span>
+        </button>
+
+        <button @click.stop="openControllerDrawer"
+          class="w-full py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold border border-white/15 bg-white/5 text-gray-200 hover:bg-white/15 active:scale-95 transition cursor-pointer"
+          title="更多設定與顯示模式">
+          <span class="text-sm leading-none">☰</span>
+          <span class="leading-none">更多</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Controller Mode: Portrait Slim Top Hardware Bar -->
+    <div v-if="layout.isControllerMode && !layout.isLandscape"
+      class="w-full h-[44px] sm:h-[48px] shrink-0 bg-black/90 border-b border-white/10 backdrop-blur-xl px-2.5 sm:px-4 flex items-center justify-between z-30 select-none">
+      <!-- Left: Mini Brand + Status LED -->
+      <div class="flex items-center space-x-2 min-w-0">
+        <button @click.stop="openControllerDrawer"
+          class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg overflow-hidden p-[1px] bg-gradient-to-br from-cyan-400 via-amber-400 to-rose-500 flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition">
+          <img src="./src/assets/logo.png" alt="SHIBURG WORKS"
+            class="w-full h-full object-cover rounded-[6px]" />
+        </button>
+        <span class="text-xs sm:text-sm font-extrabold tracking-wider text-white whitespace-nowrap">FLOW TOUCH</span>
+        <button @click.stop="dispenser.toggleSimulationMode"
+          class="flex items-center space-x-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer active:scale-95 transition shrink-0"
+          :class="!dispenser.isSimulationMode.value
+            ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+            : 'bg-amber-950/60 border-amber-500/40 text-amber-300'"
+          :title="!dispenser.isSimulationMode.value ? '實體已連線 (點擊切換模擬)' : '模擬模式 (點擊切換實體)'">
+          <span class="w-1.5 h-1.5 rounded-full"
+            :class="!dispenser.isSimulationMode.value ? 'bg-emerald-400' : 'bg-amber-400 animate-ping'"></span>
+          <span>{{ !dispenser.isSimulationMode.value ? '已連線' : '模擬' }}</span>
+        </button>
+        <button v-if="dispenser.telemetry.error_code !== 0"
+          @click.stop="openEngineeringConsole('diagnostics')"
+          class="flex items-center space-x-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-red-950/70 border border-red-500 text-red-200 animate-pulse cursor-pointer shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+          <span>{{ dispenser.currentErrorCodeString.value || dispenser.currentErrorCodeString }}</span>
+        </button>
+      </div>
+
+      <!-- Right: Style, Sound, Fullscreen, Drawer Menu -->
+      <div class="flex items-center space-x-1.5 shrink-0">
+        <button @click.stop="openStyleModal"
+          class="h-8 px-2 sm:px-2.5 rounded-xl border border-purple-400/40 bg-purple-950/40 text-purple-200 flex items-center space-x-1 text-xs font-bold active:scale-95 transition cursor-pointer"
+          :title="'切換控制面板樣式 (目前: ' + currentStyleMeta.name + ')'">
+          <span>{{ currentStyleMeta.icon }}</span>
+          <span class="hidden sm:inline">{{ currentStyleMeta.name }}</span>
+        </button>
+
+        <button @click.stop="toggleSound"
+          class="h-8 w-8 rounded-xl border flex items-center justify-center text-sm active:scale-95 transition cursor-pointer"
+          :class="dispenser.soundMode.value === 'voice'
+            ? 'bg-cyan-500/15 border-cyan-400/45 text-cyan-300'
+            : (dispenser.soundMode.value === 'sfx'
+              ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+              : 'bg-white/5 border-white/10 text-gray-400')"
+          :title="dispenser.soundMode.value === 'voice' ? '語音＋音效' : (dispenser.soundMode.value === 'sfx' ? '僅音效' : '靜音')">
+          {{ dispenser.soundMode.value === 'voice' ? '🔊' : (dispenser.soundMode.value === 'sfx' ? '🔔' : '🔇') }}
+        </button>
+
+        <button v-if="!(isAppInstalled && !layout.canUseFullscreen)"
+          @click.stop="toggleFullscreen"
+          class="h-8 w-8 rounded-xl border border-white/15 bg-white/5 text-gray-200 hover:bg-white/15 flex items-center justify-center text-sm active:scale-95 transition cursor-pointer"
+          :title="layout.isFullscreen ? '退出全螢幕' : '進入全螢幕控制器'">
+          {{ layout.isFullscreen ? '🗗' : '⛶' }}
+        </button>
+
+        <button @click.stop="openControllerDrawer"
+          class="h-8 w-8 rounded-xl border border-white/15 bg-white/5 text-gray-200 hover:bg-white/15 flex items-center justify-center text-sm font-bold active:scale-95 transition cursor-pointer"
+          title="更多設定與選單">
+          ☰
+        </button>
+      </div>
+    </div>
+
     <!-- Main Content Area: Dynamic Switcher across 6 Dashboard Styles -->
-    <main class="flex-1 flex flex-col justify-center items-center w-full relative">
+    <main
+      :class="layout.isControllerMode
+        ? 'flex-1 min-w-0 min-h-0 flex flex-col justify-center items-center w-full h-full overflow-y-auto no-scrollbar relative'
+        : 'flex-1 flex flex-col justify-center items-center w-full relative'">
       <!-- Style 1: One-Tap Express Tiles -->
-      <express-panel v-if="dispenser.dashboardStyle.value === 'express'" :dispenser="dispenser"
+      <express-panel v-if="dispenser.dashboardStyle.value === 'express'" :dispenser="dispenser" :layout="layout"
         @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
         @open-recipes="openRecipesModal"></express-panel>
 
       <!-- Style 2: High-Contrast Big-Type (Senior / Night) -->
-      <senior-panel v-else-if="dispenser.dashboardStyle.value === 'senior'" :dispenser="dispenser"
+      <senior-panel v-else-if="dispenser.dashboardStyle.value === 'senior'" :dispenser="dispenser" :layout="layout"
         @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
         @open-recipes="openRecipesModal"></senior-panel>
 
       <!-- Style 3: Chrono Twin-Dial Cockpit -->
-      <chrono-panel v-else-if="dispenser.dashboardStyle.value === 'chrono'" :dispenser="dispenser"
+      <chrono-panel v-else-if="dispenser.dashboardStyle.value === 'chrono'" :dispenser="dispenser" :layout="layout"
         @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
         @open-recipes="openRecipesModal"></chrono-panel>
 
       <!-- Style 4: Barista Precision Scale -->
-      <barista-panel v-else-if="dispenser.dashboardStyle.value === 'barista'" :dispenser="dispenser"
+      <barista-panel v-else-if="dispenser.dashboardStyle.value === 'barista'" :dispenser="dispenser" :layout="layout"
         @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
         @open-recipes="openRecipesModal"></barista-panel>
 
       <!-- Style 5: Thumb-Arc Rotary Dial -->
-      <thumb-panel v-else-if="dispenser.dashboardStyle.value === 'thumb'" :dispenser="dispenser"
+      <thumb-panel v-else-if="dispenser.dashboardStyle.value === 'thumb'" :dispenser="dispenser" :layout="layout"
         @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
         @open-recipes="openRecipesModal"></thumb-panel>
 
       <!-- Style 0 (Default): Classic Flow Wave (Portrait / Landscape) -->
       <template v-else>
-        <landscape-view v-if="isLandscape" :dispenser="dispenser" @open-engineering="openEngineeringConsole"
-          @open-preset-editor="openPresetEditor" @open-recipes="openRecipesModal"></landscape-view>
-        <portrait-view v-else :dispenser="dispenser" @open-engineering="openEngineeringConsole"
-          @open-preset-editor="openPresetEditor" @open-recipes="openRecipesModal"></portrait-view>
+        <landscape-view v-if="layout.isLandscape" :dispenser="dispenser" :layout="layout"
+          @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
+          @open-recipes="openRecipesModal"></landscape-view>
+        <portrait-view v-else :dispenser="dispenser" :layout="layout"
+          @open-engineering="openEngineeringConsole" @open-preset-editor="openPresetEditor"
+          @open-recipes="openRecipesModal"></portrait-view>
       </template>
     </main>
 
+    <!-- CONTROLLER QUICK MENU DRAWER (Accessible from Slim Top Bar / Hardware Side Rail) -->
+    <div v-if="showControllerDrawer"
+      class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl flex items-center justify-center p-3 sm:p-5 select-none"
+      @click.self="showControllerDrawer = false">
+      <div class="w-full max-w-md bg-[#0c1017] border border-cyan-500/35 rounded-3xl p-4 sm:p-5 shadow-[0_0_55px_rgba(0,229,255,0.2)] flex flex-col max-h-[92dvh] overflow-hidden space-y-3.5">
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between pb-2.5 border-b border-white/10">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-9 h-9 rounded-xl overflow-hidden p-[1px] bg-gradient-to-br from-cyan-400 via-amber-400 to-rose-500 shrink-0">
+              <img src="./src/assets/logo.png" alt="SHIBURG WORKS" class="w-full h-full object-cover rounded-[11px]" />
+            </div>
+            <div>
+              <div class="text-sm font-extrabold text-white tracking-wide">控制器選單</div>
+              <div class="text-[11px] font-mono text-cyan-300">{{ layout.profileLabel }} · {{ layout.isControllerMode ? '純控制器' : '完整網頁' }}</div>
+            </div>
+          </div>
+          <button @click.stop="showControllerDrawer = false"
+            class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 text-gray-300 hover:text-white flex items-center justify-center text-base cursor-pointer">✕</button>
+        </div>
+
+        <!-- Scrollable Drawer Body -->
+        <div class="flex-1 overflow-y-auto space-y-3 pr-0.5">
+          <!-- 2x2 Quick Functions -->
+          <div class="grid grid-cols-2 gap-2">
+            <button @click.stop="showControllerDrawer = false; openStyleModal()"
+              class="p-3 rounded-2xl border border-purple-400/35 bg-purple-950/30 hover:bg-purple-500/20 text-left transition active:scale-95 cursor-pointer">
+              <div class="text-xl">🎨</div>
+              <div class="text-xs font-extrabold text-white mt-1">切換面板樣式</div>
+              <div class="text-[10px] text-purple-200/80 mt-0.5">目前：{{ currentStyleMeta.name }} (6款)</div>
+            </button>
+
+            <button @click.stop="showControllerDrawer = false; openRecipesModal()"
+              class="p-3 rounded-2xl border border-amber-500/35 bg-amber-950/30 hover:bg-amber-500/20 text-left transition active:scale-95 cursor-pointer">
+              <div class="text-xl">☕</div>
+              <div class="text-xs font-extrabold text-white mt-1">智能調飲腳本</div>
+              <div class="text-[10px] text-amber-200/80 mt-0.5">手沖悶蒸 / 泡奶排程</div>
+            </button>
+
+            <button @click.stop="showControllerDrawer = false; openPresetEditor('temp')"
+              class="p-3 rounded-2xl border border-cyan-500/35 bg-cyan-950/30 hover:bg-cyan-500/20 text-left transition active:scale-95 cursor-pointer">
+              <div class="text-xl">✏️</div>
+              <div class="text-xs font-extrabold text-white mt-1">自訂水溫／水量卡</div>
+              <div class="text-[10px] text-cyan-200/80 mt-0.5">數值、名稱與開機預設</div>
+            </button>
+
+            <button @click.stop="showControllerDrawer = false; openEngineeringConsole()"
+              class="p-3 rounded-2xl border border-slate-500/35 bg-white/[0.04] hover:bg-white/10 text-left transition active:scale-95 cursor-pointer">
+              <div class="text-xl">⚙️</div>
+              <div class="text-xs font-extrabold text-white mt-1">工程模式與配對</div>
+              <div class="text-[10px] text-gray-400 mt-0.5">濾芯、校正、WiFi、OTA</div>
+            </button>
+          </div>
+
+          <!-- Display & Fullscreen Settings -->
+          <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+            <div class="text-xs font-bold text-gray-200">顯示與全螢幕設定</div>
+
+            <button v-if="!isAppInstalled" @click.stop="showControllerDrawer = false; handleInstallApp()"
+              class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500/25 to-blue-600/25 border border-cyan-400/50 text-cyan-100 text-xs font-bold flex items-center justify-center space-x-2 hover:border-cyan-300 active:scale-95 transition cursor-pointer">
+              <span>📲</span>
+              <span>安裝至主畫面（完全隱藏網址列變實體 APP）</span>
+            </button>
+
+            <button @click.stop="toggleFullscreen"
+              class="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-100 text-xs font-bold flex items-center justify-center space-x-2 active:scale-95 transition cursor-pointer">
+              <span>{{ layout.isFullscreen ? '🗗' : '⛶' }}</span>
+              <span>{{ layout.isFullscreen ? '退出全螢幕' : '進入全螢幕控制器' }}</span>
+            </button>
+
+            <!-- 3-Way Layout Mode Switcher -->
+            <div class="space-y-1">
+              <div class="text-[10px] text-gray-400">介面外殼模式：</div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs font-bold">
+                <button
+                  v-for="opt in [{id:'auto',label:'自動偵測'},{id:'controller',label:'純控制器'},{id:'web',label:'完整網頁'}]"
+                  :key="opt.id"
+                  @click.stop="setLayoutPref(opt.id)"
+                  class="py-1.5 rounded-xl border transition cursor-pointer"
+                  :class="layoutPref === opt.id
+                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                    : 'bg-black/40 border-white/10 text-gray-400 hover:text-white'">
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Connection Mode Switcher -->
+            <div class="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+              <div class="flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full"
+                  :class="!dispenser.isSimulationMode.value ? 'bg-emerald-400' : 'bg-amber-400 animate-ping'"></span>
+                <span class="text-gray-200 font-semibold">
+                  {{ !dispenser.isSimulationMode.value ? '實體控制模式 (已連線)' : '離線模擬模式 (ON)' }}
+                </span>
+              </div>
+              <button @click.stop="dispenser.toggleSimulationMode"
+                class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">
+                切換
+              </button>
+            </div>
+          </div>
+
+          <!-- Compliance & Trademark Disclaimer -->
+          <div class="p-2.5 rounded-2xl bg-black/40 border border-white/5 text-[10px] text-gray-400 leading-relaxed space-y-1.5">
+            <p>
+              <span class="text-amber-400 font-bold">【商標聲明】</span>本專案為第三方獨立開發與逆向研究成果，與 VOCA 原廠無任何隸屬、授權或官方合作關係。VOCA 字樣僅用於指涉硬體相容性。© 2026 SHIBURG WORKS.
+            </p>
+            <button @click.stop="showControllerDrawer = false; showSafetyModal = true"
+              class="text-cyan-400 hover:text-cyan-300 underline font-semibold cursor-pointer">
+              📜 檢視安全使用協議與免責條款
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- STYLE & VOICE PREFERENCES MODAL -->
     <style-and-voice-modal v-if="showStyleModal" :dispenser="dispenser"
+      :layout="layout" :layout-pref="layoutPref"
+      @set-layout-pref="setLayoutPref"
       @close="closeStyleModal"></style-and-voice-modal>
 
     <!-- PRESET EDITOR MODAL (水溫與水量小卡自訂與開機預設) -->
@@ -344,8 +659,8 @@
       <span class="tracking-wide">再次輕觸任意處即可急停出水 (1.0s)</span>
     </div>
 
-    <!-- Mandatory Trademark Disclaimer Footer (Rule 1.3 - Compact Mobile Responsive) -->
-    <footer
+    <!-- Mandatory Trademark Disclaimer Footer (Rule 1.3 - Desktop Web Mode; Controller Mode shows inside Drawer) -->
+    <footer v-if="!layout.isControllerMode"
       class="w-full py-1 sm:py-2 px-3 bg-black/90 border-t border-white/5 text-[9px] text-gray-500 select-none backdrop-blur-md z-20">
       <div
         class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
@@ -3015,7 +3330,8 @@
           <canvas ref="canvasRef" :width="size" :height="size" class="absolute inset-0 rounded-full pointer-events-none"></canvas>
           <div class="relative z-10 flex flex-col items-center justify-center text-center">
             <div 
-              class="px-2.5 py-0.5 mb-1 text-[11px] font-semibold tracking-widest rounded-full uppercase transition-all duration-300"
+              class="font-semibold tracking-widest rounded-full uppercase transition-all duration-300"
+              :class="size < 170 ? 'px-2 py-0.2 mb-0.5 text-[9px]' : 'px-2.5 py-0.5 mb-1 text-[11px]'"
               :style="{ backgroundColor: themeColor + '18', color: themeColor, border: '1px solid ' + themeColor + '40' }"
             >
               <span v-if="recipeRunner && recipeRunner.isRecipeRunning">☕ {{ recipeRunner.activeRecipe ? recipeRunner.activeRecipe.name : '調飲中' }} ({{ recipeRunner.currentStepIndex + 1 }}/{{ recipeRunner.totalSteps }})</span>
@@ -3026,21 +3342,31 @@
               <span v-else>待命 Standby</span>
             </div>
             <div class="flex items-baseline justify-center">
-              <span class="text-4xl sm:text-5xl font-extrabold tracking-tight font-mono text-white drop-shadow-md">
+              <span
+                class="font-extrabold tracking-tight font-mono text-white drop-shadow-md leading-none"
+                :class="size < 170 ? 'text-3xl' : 'text-4xl sm:text-5xl'"
+              >
                 {{ (recipeRunner && recipeRunner.isRecipeRunning && recipeRunner.currentStep && recipeRunner.currentStep.type === 'PAUSE') ? recipeRunner.pauseRemainingSec : (state === 'DISPENSING' || state === 'HEATING' ? dispensedMl : targetTemp) }}
               </span>
-              <span class="ml-1 text-base sm:text-lg font-medium" :style="{ color: themeColor }">
+              <span
+                class="ml-1 font-medium"
+                :class="size < 170 ? 'text-sm' : 'text-base sm:text-lg'"
+                :style="{ color: themeColor }"
+              >
                 {{ (recipeRunner && recipeRunner.isRecipeRunning && recipeRunner.currentStep && recipeRunner.currentStep.type === 'PAUSE') ? 's' : (state === 'DISPENSING' || state === 'HEATING' ? 'ml' : '°C') }}
               </span>
             </div>
-            <div class="text-[11px] sm:text-xs font-medium text-gray-400 mt-0.5 sm:mt-1 flex items-center space-x-1.5 sm:space-x-2">
+            <div
+              class="font-medium text-gray-400 mt-0.5 sm:mt-1 flex items-center space-x-1"
+              :class="size < 170 ? 'text-[10px]' : 'text-[11px] sm:text-xs sm:space-x-2'"
+            >
               <span v-if="recipeRunner && recipeRunner.isRecipeRunning && recipeRunner.currentStep">
                 <strong class="text-amber-300">{{ recipeRunner.currentStep.label }}</strong>
               </span>
               <template v-else>
-                <span>目標: <strong class="text-gray-200">{{ targetTemp }}°C</strong></span>
+                <span>目標:<strong class="text-gray-200">{{ targetTemp }}°C</strong></span>
                 <span class="text-gray-600">|</span>
-                <span>容量: <strong class="text-gray-200">{{ isContinuous ? '連續' : targetMl + 'ml' }}</strong></span>
+                <span><strong class="text-gray-200">{{ isContinuous ? '連續' : targetMl + 'ml' }}</strong></span>
               </template>
             </div>
           </div>
@@ -3049,7 +3375,14 @@
       };
 
       const TempPresets = {
-        props: ['targetTemp', 'presets', 'defaultTempIndex', 'disabled', 'themeColor'],
+        props: {
+          targetTemp: { type: Number, required: true },
+          presets: { type: Array, default: () => [] },
+          defaultTempIndex: { type: Number, default: 0 },
+          disabled: { type: Boolean, default: false },
+          themeColor: { type: String, default: '#00E5FF' },
+          compact: { type: Boolean, default: false }
+        },
         emits: ['select-temp', 'update-temp'],
         setup(props, { emit }) {
           function step(delta) {
@@ -3060,14 +3393,15 @@
           return { step };
         },
         template: `
-        <div class="w-full flex flex-col space-y-1.5 sm:space-y-3 select-none">
-          <div class="grid grid-cols-3 gap-1.5 sm:gap-2 sm:grid-cols-6">
+        <div class="w-full flex flex-col select-none" :class="compact ? 'space-y-1' : 'space-y-1.5 sm:space-y-2.5'">
+          <div class="grid" :class="compact ? 'grid-cols-6 gap-1' : 'grid-cols-3 gap-1.5 sm:gap-2 sm:grid-cols-6'">
             <button
               v-for="(item, idx) in presets" :key="idx"
               :disabled="disabled"
               @click="$emit('select-temp', item.temp)"
-              class="relative flex flex-col items-center justify-center py-1.5 sm:py-2 px-1 rounded-xl transition-all duration-200 border backdrop-blur-md cursor-pointer"
+              class="relative flex flex-col items-center justify-center rounded-xl transition-all duration-200 border backdrop-blur-md cursor-pointer"
               :class="[
+                compact ? 'py-1 px-0.5 rounded-lg' : 'py-1.5 sm:py-2.5 px-1',
                 ((item.temp <= 30 && targetTemp <= 30) || targetTemp === item.temp) ? 'bg-white/10 shadow-lg scale-[1.02]' : 'bg-white/[0.03] border-white/5 hover:bg-white/[0.07] opacity-80',
                 disabled ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'
               ]"
@@ -3076,15 +3410,30 @@
                 boxShadow: ((item.temp <= 30 && targetTemp <= 30) || targetTemp === item.temp) ? '0 0 15px ' + themeColor + '30' : 'none'
               }"
             >
-              <span v-if="idx === defaultTempIndex" class="absolute top-1 right-1 text-[8px] text-amber-400" title="開機預設水溫">⭐</span>
-              <span class="text-base font-bold font-mono" :style="{ color: ((item.temp <= 30 && targetTemp <= 30) || targetTemp === item.temp) ? themeColor : '#FFFFFF' }">
+              <span v-if="idx === defaultTempIndex && !compact" class="absolute top-1 right-1 text-[8px] text-amber-400" title="開機預設水溫">⭐</span>
+              <span
+                class="font-bold font-mono leading-tight"
+                :class="compact ? 'text-xs' : 'text-base sm:text-lg'"
+                :style="{ color: ((item.temp <= 30 && targetTemp <= 30) || targetTemp === item.temp) ? themeColor : '#FFFFFF' }"
+              >
                 {{ item.temp <= 30 && targetTemp <= 30 ? targetTemp : item.temp }}°C
               </span>
-              <span class="text-[11px] text-gray-400 mt-0.5 tracking-tight">{{ item.name }}</span>
+              <span
+                class="text-gray-400 tracking-tight truncate max-w-full"
+                :class="compact ? 'text-[9px] leading-tight' : 'text-[11px] mt-0.5'"
+              >{{ item.name }}</span>
             </button>
           </div>
-          <div class="flex items-center space-x-2 sm:space-x-3 bg-white/[0.03] border border-white/5 rounded-2xl p-1.5 sm:p-2.5 backdrop-blur-md">
-            <button :disabled="disabled || targetTemp <= 25" @click="step(-1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white text-base sm:text-lg font-bold hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer">-</button>
+          <div
+            class="flex items-center bg-white/[0.03] border border-white/5 backdrop-blur-md"
+            :class="compact ? 'space-x-1.5 rounded-xl p-1' : 'space-x-2 sm:space-x-3 rounded-2xl p-1.5 sm:p-2.5'"
+          >
+            <button
+              :disabled="disabled || targetTemp <= 25"
+              @click="step(-1)"
+              class="rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white font-bold hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer shrink-0"
+              :class="compact ? 'w-6 h-6 text-sm' : 'w-7 h-7 sm:w-8 sm:h-8 text-base sm:text-lg'"
+            >-</button>
             <div class="flex-1 flex flex-col justify-center">
               <input
                 type="range" min="25" max="98" step="1" :value="targetTemp" :disabled="disabled"
@@ -3092,13 +3441,21 @@
                 class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-current"
                 :style="{ accentColor: themeColor }"
               />
-              <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-1 px-0.5">
+              <div
+                class="flex justify-between text-gray-500 font-mono px-0.5"
+                :class="compact ? 'text-[8px] mt-0.5 leading-none' : 'text-[10px] mt-1'"
+              >
                 <span>25°C</span>
-                <span class="text-gray-300 font-bold">{{ targetTemp }}°C 精密微調</span>
+                <span class="text-gray-300 font-bold">{{ targetTemp }}°C {{ compact ? '微調' : '精密微調' }}</span>
                 <span>98°C</span>
               </div>
             </div>
-            <button :disabled="disabled || targetTemp >= 98" @click="step(1)" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white text-lg font-bold hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer">+</button>
+            <button
+              :disabled="disabled || targetTemp >= 98"
+              @click="step(1)"
+              class="rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white font-bold hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer shrink-0"
+              :class="compact ? 'w-6 h-6 text-sm' : 'w-8 h-8 text-lg'"
+            >+</button>
           </div>
         </div>
       `
@@ -3106,7 +3463,17 @@
 
       // Extended VolumeSelector with Custom Volume Slider & Stepper (Up to 10,000ml / 9999cc)
       const VolumeSelector = {
-        props: ['targetVolume', 'volumePresets', 'defaultVolumeIndex', 'isContinuous', 'isCustomVolume', 'customVolumeValue', 'disabled', 'themeColor'],
+        props: {
+          targetVolume: { type: Number, required: true },
+          volumePresets: { type: Array, default: () => [] },
+          defaultVolumeIndex: { type: Number, default: 0 },
+          isContinuous: { type: Boolean, default: false },
+          isCustomVolume: { type: Boolean, default: false },
+          customVolumeValue: { type: Number, default: 350 },
+          disabled: { type: Boolean, default: false },
+          themeColor: { type: String, default: '#00E5FF' },
+          compact: { type: Boolean, default: false }
+        },
         emits: ['select-volume', 'update-custom-volume'],
         setup(props, { emit }) {
           function stepCustom(delta) {
@@ -3127,17 +3494,18 @@
           return { stepCustom, quickCustomChips };
         },
         template: `
-        <div class="w-full flex flex-col space-y-1.5 sm:space-y-2 select-none">
+        <div class="w-full flex flex-col select-none" :class="compact ? 'space-y-1' : 'space-y-1.5 sm:space-y-2'">
           <!-- Main Volume Row (Presets + Custom + Continuous) -->
-          <div class="grid grid-cols-5 gap-1 sm:gap-2">
+          <div class="grid grid-cols-5" :class="compact ? 'gap-1' : 'gap-1 sm:gap-2'">
             <!-- 3 Dynamic Preset Volume Buttons -->
             <button
               v-for="(item, idx) in (volumePresets || []).slice(0, 3)"
               :key="idx"
               :disabled="disabled"
               @click="$emit('select-volume', item.vol)"
-              class="relative py-1.5 sm:py-2.5 px-1 rounded-xl transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
+              class="relative transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
               :class="[
+                compact ? 'py-1 px-0.5 rounded-lg' : 'py-1.5 sm:py-2.5 px-1 rounded-xl',
                 !isContinuous && !isCustomVolume && targetVolume === item.vol ? 'bg-white/10 shadow-md font-bold' : 'bg-white/[0.02] border-white/5 text-gray-400 hover:bg-white/[0.06]',
                 disabled ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'
               ]"
@@ -3146,17 +3514,18 @@
                 color: !isContinuous && !isCustomVolume && targetVolume === item.vol ? themeColor : ''
               }"
             >
-              <span v-if="idx === defaultVolumeIndex" class="absolute top-1 right-1 text-[8px] text-amber-400" title="開機預設水量">⭐</span>
-              <div class="text-xs sm:text-sm font-mono font-bold">{{ item.vol }}ml</div>
-              <div class="text-[9px] text-gray-500">{{ item.name }}</div>
+              <span v-if="idx === defaultVolumeIndex && !compact" class="absolute top-1 right-1 text-[8px] text-amber-400" title="開機預設水量">⭐</span>
+              <div class="font-mono font-bold leading-tight" :class="compact ? 'text-[11px]' : 'text-xs sm:text-sm'">{{ item.vol }}ml</div>
+              <div class="text-gray-500 truncate" :class="compact ? 'text-[8px] leading-tight' : 'text-[9px]'">{{ item.name }}</div>
             </button>
 
             <!-- Custom Volume (自定義) -->
             <button
               :disabled="disabled"
               @click="$emit('select-volume', 'CUSTOM')"
-              class="py-1.5 sm:py-2.5 px-1 rounded-xl transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
+              class="transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
               :class="[
+                compact ? 'py-1 px-0.5 rounded-lg' : 'py-1.5 sm:py-2.5 px-1 rounded-xl',
                 isCustomVolume ? 'bg-white/10 shadow-md font-bold' : 'bg-white/[0.02] border-white/5 text-gray-400 hover:bg-white/[0.06]',
                 disabled ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'
               ]"
@@ -3165,16 +3534,17 @@
                 color: isCustomVolume ? themeColor : ''
               }"
             >
-              <div class="text-xs sm:text-sm font-mono font-bold">{{ isCustomVolume ? (customVolumeValue >= 1000 ? customVolumeValue + 'cc' : customVolumeValue + 'ml') : '自定義' }}</div>
-              <div class="text-[9px] text-gray-500">自由設定</div>
+              <div class="font-mono font-bold leading-tight" :class="compact ? 'text-[11px]' : 'text-xs sm:text-sm'">{{ isCustomVolume ? (customVolumeValue >= 1000 ? customVolumeValue + 'cc' : customVolumeValue + 'ml') : '自定義' }}</div>
+              <div class="text-gray-500 truncate" :class="compact ? 'text-[8px] leading-tight' : 'text-[9px]'">自由設定</div>
             </button>
 
             <!-- Continuous (連續出水) -->
             <button
               :disabled="disabled"
               @click="$emit('select-volume', 'CONTINUOUS')"
-              class="py-1.5 sm:py-2.5 px-1 rounded-xl transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
+              class="transition-all duration-200 border text-center backdrop-blur-md cursor-pointer"
               :class="[
+                compact ? 'py-1 px-0.5 rounded-lg' : 'py-1.5 sm:py-2.5 px-1 rounded-xl',
                 isContinuous ? 'bg-white/10 shadow-md font-bold' : 'bg-white/[0.02] border-white/5 text-gray-400 hover:bg-white/[0.06]',
                 disabled ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'
               ]"
@@ -3183,22 +3553,23 @@
                 color: isContinuous ? themeColor : ''
               }"
             >
-              <div class="text-xs sm:text-sm font-mono font-bold">連續</div>
-              <div class="text-[9px] text-gray-500">手動停水</div>
+              <div class="font-mono font-bold leading-tight" :class="compact ? 'text-[11px]' : 'text-xs sm:text-sm'">連續</div>
+              <div class="text-gray-500 truncate" :class="compact ? 'text-[8px] leading-tight' : 'text-[9px]'">手動停水</div>
             </button>
           </div>
 
           <!-- Custom Volume Stepper & Slider Tray (Smooth Expand when isCustomVolume) -->
           <div 
             v-if="isCustomVolume"
-            class="w-full flex flex-col space-y-1.5 sm:space-y-2.5 p-2 sm:p-3 bg-white/[0.03] border border-white/10 rounded-2xl backdrop-blur-md animate-fade-in"
+            class="w-full flex flex-col bg-white/[0.03] border border-white/10 rounded-2xl backdrop-blur-md animate-fade-in"
+            :class="compact ? 'p-1.5 space-y-1' : 'p-2 sm:p-3 space-y-1.5 sm:space-y-2.5'"
           >
             <div class="flex items-center justify-between text-xs px-1">
-              <span class="text-gray-400 font-medium flex items-center space-x-1">
-                <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span class="text-gray-400 font-medium flex items-center space-x-1" :class="compact ? 'text-[10px]' : ''">
+                <svg class="w-3.5 h-3.5 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
                 </svg>
-                <span>自由出水量調控 (上限 9,999 cc)</span>
+                <span>{{ compact ? '自由水量 (上限9999)' : '自由出水量調控 (上限 9,999 cc)' }}</span>
               </span>
               <div class="flex items-center space-x-1">
                 <input
@@ -3209,24 +3580,27 @@
                   :value="customVolumeValue"
                   :disabled="disabled"
                   @change="$emit('update-custom-volume', Number($event.target.value))"
-                  class="w-20 px-2 py-0.5 bg-black/50 border border-white/20 rounded text-right font-mono font-black text-sm text-white focus:border-cyan-400 focus:outline-none"
+                  class="px-2 py-0.5 bg-black/50 border border-white/20 rounded text-right font-mono font-black text-white focus:border-cyan-400 focus:outline-none"
+                  :class="compact ? 'w-16 text-xs' : 'w-20 text-sm'"
                 />
                 <span class="font-mono text-xs font-bold text-gray-400">ml</span>
               </div>
             </div>
 
             <!-- Stepper and Slider Control -->
-            <div class="flex items-center space-x-1.5 sm:space-x-2">
+            <div class="flex items-center" :class="compact ? 'space-x-1' : 'space-x-1.5 sm:space-x-2'">
               <button 
                 :disabled="disabled || customVolumeValue <= 50" 
                 @click="stepCustom(-500)" 
-                class="px-1.5 sm:px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                class="rounded-lg bg-white/5 border border-white/10 font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                :class="compact ? 'px-1 py-1 text-[9px]' : 'px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[11px]'"
                 title="-500ml"
               >-500</button>
               <button 
                 :disabled="disabled || customVolumeValue <= 50" 
                 @click="stepCustom(-50)" 
-                class="px-1.5 sm:px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                class="rounded-lg bg-white/5 border border-white/10 font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                :class="compact ? 'px-1 py-1 text-[9px]' : 'px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[11px]'"
                 title="-50ml"
               >-50</button>
 
@@ -3237,7 +3611,7 @@
                   class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-current"
                   :style="{ accentColor: themeColor }"
                 />
-                <div class="flex justify-between text-[9px] text-gray-500 font-mono mt-1 px-0.5">
+                <div v-if="!compact" class="flex justify-between text-[9px] text-gray-500 font-mono mt-1 px-0.5">
                   <span>50ml</span>
                   <span class="text-gray-400">步進 50ml (支援直接手動輸入)</span>
                   <span>9,999ml</span>
@@ -3247,25 +3621,28 @@
               <button 
                 :disabled="disabled || customVolumeValue >= 9999" 
                 @click="stepCustom(50)" 
-                class="px-1.5 sm:px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                class="rounded-lg bg-white/5 border border-white/10 font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                :class="compact ? 'px-1 py-1 text-[9px]' : 'px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[11px]'"
                 title="+50ml"
               >+50</button>
               <button 
                 :disabled="disabled || customVolumeValue >= 9999" 
                 @click="stepCustom(500)" 
-                class="px-1.5 sm:px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                class="rounded-lg bg-white/5 border border-white/10 font-mono text-gray-300 hover:bg-white/10 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                :class="compact ? 'px-1 py-1 text-[9px]' : 'px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[11px]'"
                 title="+500ml"
               >+500</button>
               <button 
                 :disabled="disabled || customVolumeValue >= 9999" 
                 @click="$emit('update-custom-volume', 9999)" 
-                class="px-1.5 sm:px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-[10px] sm:text-[11px] font-mono font-bold text-amber-300 hover:bg-amber-500/30 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                class="rounded-lg bg-amber-500/20 border border-amber-500/40 font-mono font-bold text-amber-300 hover:bg-amber-500/30 active:scale-90 disabled:opacity-30 transition cursor-pointer"
+                :class="compact ? 'px-1 py-1 text-[9px]' : 'px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[11px]'"
                 title="直達 9999cc 最大值"
               >9999</button>
             </div>
 
             <!-- Quick Custom Preset Chips -->
-            <div class="flex items-center space-x-1.5 pt-0.5 overflow-x-auto pb-0.5">
+            <div v-if="!compact" class="flex items-center space-x-1.5 pt-0.5 overflow-x-auto pb-0.5">
               <span class="text-[10px] text-gray-500 flex-shrink-0">常用:</span>
               <button
                 v-for="chip in quickCustomChips" :key="chip.val"
@@ -3413,7 +3790,15 @@
       };
 
       const DispenseCoreButton = {
-        props: ['isDispensing', 'isHeating', 'isLocked', 'themeColor', 'targetTemp', 'recipeRunner'],
+        props: {
+          isDispensing: { type: Boolean, default: false },
+          isHeating: { type: Boolean, default: false },
+          isLocked: { type: Boolean, default: false },
+          themeColor: { type: String, default: '#00E5FF' },
+          targetTemp: { type: Number, default: 30 },
+          recipeRunner: { type: Object, default: null },
+          compact: { type: Boolean, default: false }
+        },
         emits: ['start-dispense', 'stop-dispense', 'request-unlock', 'stop-recipe', 'start-dispense-authorized', 'request-wakeup'],
         setup(props, { emit }) {
           const longPressProgress = Vue.ref(0);
@@ -3492,18 +3877,20 @@
           <!-- 1. Recipe STOP -->
           <button
             v-if="recipeRunner && recipeRunner.isRecipeRunning" id="core-stop-btn" @click.stop="$emit('stop-recipe')"
-            class="w-full py-3.5 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 shadow-[0_0_40px_rgba(239,68,68,0.6)] border border-red-400 active:scale-95 transition-all flex items-center justify-center space-x-3 animate-pulse cursor-pointer"
+            class="w-full font-black tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 shadow-[0_0_40px_rgba(239,68,68,0.6)] border border-red-400 active:scale-95 transition-all flex items-center justify-center space-x-2.5 animate-pulse cursor-pointer"
+            :class="compact ? 'py-2.5 text-base rounded-xl' : 'py-3.5 sm:py-5 text-lg sm:text-xl rounded-2xl'"
           >
-            <span class="w-4 h-4 rounded-sm bg-white shadow"></span>
+            <span class="w-3.5 h-3.5 rounded-sm bg-white shadow"></span>
             <span>中斷調飲腳本 STOP</span>
           </button>
 
           <!-- 2. Active Dispense STOP -->
           <button
             v-else-if="isDispensing" id="core-stop-btn" @click.stop="$emit('stop-dispense')"
-            class="w-full py-3.5 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 shadow-[0_0_40px_rgba(239,68,68,0.6)] border border-red-400 active:scale-95 transition-all flex items-center justify-center space-x-3 animate-pulse cursor-pointer"
+            class="w-full font-black tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 shadow-[0_0_40px_rgba(239,68,68,0.6)] border border-red-400 active:scale-95 transition-all flex items-center justify-center space-x-2.5 animate-pulse cursor-pointer"
+            :class="compact ? 'py-2.5 text-base rounded-xl' : 'py-3.5 sm:py-5 text-lg sm:text-xl rounded-2xl'"
           >
-            <span class="w-4 h-4 rounded-sm bg-white shadow"></span>
+            <span class="w-3.5 h-3.5 rounded-sm bg-white shadow"></span>
             <span>{{ isHeating ? '停止瞬熱 STOP' : '停止出水 STOP' }}</span>
           </button>
 
@@ -3514,21 +3901,22 @@
               @pointerup.stop="cancelPress"
               @pointerleave.stop="cancelPress"
               @contextmenu.prevent
-              class="relative overflow-hidden w-full py-3.5 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-amber-200 bg-gradient-to-r from-amber-950/70 via-red-950/60 to-amber-950/70 border-2 border-amber-500/70 shadow-[0_0_30px_rgba(245,158,11,0.35)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer select-none"
+              class="relative overflow-hidden w-full font-black tracking-wider text-amber-200 bg-gradient-to-r from-amber-950/70 via-red-950/60 to-amber-950/70 border-2 border-amber-500/70 shadow-[0_0_30px_rgba(245,158,11,0.35)] active:scale-[0.98] transition-all flex items-center justify-center space-x-2 cursor-pointer select-none"
+              :class="compact ? 'py-2.5 text-base rounded-xl' : 'py-3.5 sm:py-5 text-lg sm:text-xl rounded-2xl'"
             >
               <!-- Dynamic Fill Progress Bar -->
               <div
                 class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-500/50 via-rose-500/60 to-amber-400/60 pointer-events-none transition-all duration-75"
                 :style="{ width: longPressProgress + '%' }"
               ></div>
-              <svg class="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 relative z-10 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="text-amber-400 relative z-10 animate-pulse shrink-0" :class="compact ? 'w-4 h-4' : 'w-5 h-5 sm:w-6 sm:h-6'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
               </svg>
               <span class="relative z-10 text-white drop-shadow font-mono font-bold">
-                {{ isPressing ? '按住解鎖中 ' + longPressProgress + '%' : '🔒 長按 1 秒出水 (' + targetTemp + '°C)' }}
+                {{ isPressing ? '解鎖中 ' + longPressProgress + '%' : '🔒 按住 1 秒放熱水 (' + targetTemp + '°C)' }}
               </span>
             </button>
-            <div v-if="showTapHint" class="mt-2 text-xs text-amber-300/90 font-medium tracking-wide animate-bounce">
+            <div v-if="showTapHint" class="mt-1.5 text-xs text-amber-300/90 font-medium tracking-wide animate-bounce">
               ⚠️ 高溫防燙保護：請「按住按鈕 1 秒」啟動出水
             </div>
           </div>
@@ -3536,16 +3924,17 @@
           <!-- 4. Normal Idle Ready: Instant Click to Dispense -->
           <button
             v-else @click.stop="$emit('start-dispense')"
-            class="w-full py-3.5 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-white shadow-2xl active:scale-95 transition-all duration-300 flex items-center justify-center space-x-2 border cursor-pointer"
+            class="w-full font-black tracking-wider text-white shadow-2xl active:scale-95 transition-all duration-300 flex items-center justify-center space-x-2 border cursor-pointer"
+            :class="compact ? 'py-2.5 text-base rounded-xl' : 'py-3.5 sm:py-5 text-lg sm:text-xl rounded-2xl'"
             :style="{ backgroundColor: themeColor + '20', borderColor: themeColor + '80', boxShadow: '0 0 35px ' + themeColor + '40' }"
           >
-            <svg class="w-5 h-5 sm:w-6 sm:h-6" :style="{ color: themeColor }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="shrink-0" :class="compact ? 'w-4 h-4' : 'w-5 h-5 sm:w-6 sm:h-6'" :style="{ color: themeColor }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
             </svg>
-            <span class="text-white drop-shadow">開始出水 DISPENSE</span>
+            <span class="text-white drop-shadow">▶ 點擊開始出水</span>
           </button>
 
-          <div v-if="isDispensing" class="mt-2 text-[11px] text-red-300/80 font-medium tracking-wide animate-pulse">
+          <div v-if="isDispensing && !compact" class="mt-1.5 text-[11px] text-red-300/80 font-medium tracking-wide animate-pulse">
             * 安全機制：單擊上方紅色按鈕立即停水 ‧ 支援手機休眠常態出水
           </div>
         </div>
@@ -7120,22 +7509,26 @@
 
       const PortraitView = {
         components: { CircularGauge, TempPresets, VolumeSelector, ScaldSafetyLock, DispenseCoreButton },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
-        setup() {
-          const isMobileScreen = ref(typeof window !== 'undefined' ? window.innerWidth < 640 : false);
-          function updateScreen() {
-            isMobileScreen.value = window.innerWidth < 640;
-          }
-          onMounted(() => window.addEventListener('resize', updateScreen));
-          onUnmounted(() => window.removeEventListener('resize', updateScreen));
-          const gaugeSize = computed(() => isMobileScreen.value ? 175 : 250);
-          return { isMobileScreen, gaugeSize };
+        setup(props) {
+          const gaugeSize = computed(() => {
+            const l = props.layout;
+            if (l && l.isTablet) return Math.max(210, Math.min(290, Math.floor(l.height * 0.27)));
+            if (l && l.isPhone) return Math.max(132, Math.min(210, Math.floor(l.height * 0.24)));
+            return 220;
+          });
+          return { gaugeSize };
         },
         template: `
-        <div class="w-full max-w-md mx-auto flex flex-col justify-between items-center py-1 px-2.5 sm:px-4 space-y-1 sm:space-y-2.5">
+        <div
+          class="w-full mx-auto flex flex-col justify-between items-center"
+          :class="layout && layout.isTablet
+            ? 'max-w-2xl h-full py-3 px-6 gap-3'
+            : (layout && layout.isControllerMode ? 'max-w-md h-full py-1.5 px-3 gap-1.5' : 'max-w-md py-1 px-2.5 sm:px-4 space-y-1.5 sm:space-y-2.5')"
+        >
           <!-- Portrait Top Status Bar: RF & Filter -->
-          <div class="w-full flex items-center justify-between text-xs text-gray-400 border-b border-white/5 pb-1 px-1">
+          <div class="w-full flex items-center justify-between text-xs text-gray-400 border-b border-white/5 pb-1 px-1 shrink-0">
             <div class="flex items-center space-x-1.5">
               <span class="text-gray-400">RF 訊號:</span>
               <div class="flex items-end space-x-0.5 h-3">
@@ -7167,7 +7560,7 @@
           <!-- Filter Replacement Alert Banner -->
           <div 
             v-if="dispenser.isFilterExpired.value" 
-            class="w-full p-2 bg-gradient-to-r from-red-950/80 via-amber-950/60 to-red-950/80 border border-red-500/70 rounded-xl flex items-center justify-between text-[11px] text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.35)] animate-pulse"
+            class="w-full p-2 bg-gradient-to-r from-red-950/80 via-amber-950/60 to-red-950/80 border border-red-500/70 rounded-xl flex items-center justify-between text-[11px] text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.35)] animate-pulse shrink-0"
           >
             <div class="flex items-center space-x-1.5">
               <span class="text-sm">⚠️</span>
@@ -7181,8 +7574,8 @@
             </button>
           </div>
 
-          <!-- Circular Gauge (Responsive size: 175px on Mobile, 250px on Desktop) -->
-          <div class="flex-shrink-0 pt-0.5">
+          <!-- Circular Gauge (Auto-scaled for Phone/Tablet Portrait) -->
+          <div class="flex-1 min-h-0 flex items-center justify-center w-full">
             <circular-gauge
               :target-temp="dispenser.targetTemp.value"
               :current-temp="dispenser.telemetry.current_temp"
@@ -7196,13 +7589,11 @@
             ></circular-gauge>
           </div>
 
-
-
           <!-- Temperature Section -->
-          <div class="w-full">
-            <div class="flex items-center justify-between text-xs text-gray-400 font-medium px-1 mb-1">
+          <div class="w-full shrink-0">
+            <div class="flex items-center justify-between text-xs text-gray-300 font-medium px-1 mb-1">
               <div class="flex items-center space-x-1.5">
-                <span>水溫設定 Temperature</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">① 選水溫</span>
                 <button
                   @click.stop="$emit('open-preset-editor', 'temp')"
                   class="text-cyan-400 hover:text-cyan-300 text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 transition cursor-pointer"
@@ -7223,10 +7614,10 @@
           </div>
 
           <!-- Volume Section (Presets + Custom + Steppers) -->
-          <div class="w-full">
-            <div class="flex items-center justify-between text-xs text-gray-400 font-medium px-1 mb-1">
+          <div class="w-full shrink-0">
+            <div class="flex items-center justify-between text-xs text-gray-300 font-medium px-1 mb-1">
               <div class="flex items-center space-x-1.5">
-                <span>出水量設定 Volume</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">② 選水量</span>
                 <button
                   @click.stop="$emit('open-preset-editor', 'volume')"
                   class="text-cyan-400 hover:text-cyan-300 text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 transition cursor-pointer"
@@ -7250,7 +7641,7 @@
           </div>
 
           <!-- Main Core Dispense / Stop Button -->
-          <div class="w-full pb-1">
+          <div class="w-full shrink-0 pb-0.5">
             <dispense-core-button
               :is-dispensing="dispenser.isDispensing.value"
               :is-heating="dispenser.isHeating.value"
@@ -7272,86 +7663,101 @@
 
       const LandscapeView = {
         components: { CircularGauge, TempPresets, VolumeSelector, ScaldSafetyLock, DispenseCoreButton },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
+        setup(props) {
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
+          const gaugeSize = computed(() => {
+            const l = props.layout;
+            if (l && l.isCompactHeight) return Math.max(130, Math.min(188, Math.floor(l.height * 0.46)));
+            if (l && l.isTablet) return Math.max(220, Math.min(295, Math.floor(l.height * 0.36)));
+            return 280;
+          });
+          return { isCompact, gaugeSize };
+        },
         template: `
-        <div class="w-full max-w-6xl mx-auto grid grid-cols-12 gap-5 p-5 min-h-[90vh] items-center">
-          <!-- Left Column: Gauge, Live Telemetry & Engineering Quick Action -->
-          <div class="col-span-12 md:col-span-5 flex flex-col items-center justify-center p-6 bg-white/[0.02] border border-white/5 rounded-3xl backdrop-blur-xl space-y-5">
-            <div class="w-full flex items-center justify-between text-xs text-gray-400 border-b border-white/5 pb-3">
-              <div class="flex items-center space-x-1.5">
-                <span class="text-gray-400">RF 訊號:</span>
-                <div class="flex items-end space-x-0.5 h-3.5">
+        <div
+          class="w-full mx-auto grid grid-cols-12"
+          :class="isCompact
+            ? 'h-full gap-2.5 p-2.5 items-stretch'
+            : (layout && layout.isControllerMode
+              ? 'h-full max-w-6xl gap-4 p-3 lg:p-5 items-stretch'
+              : 'max-w-6xl gap-5 p-4 lg:p-6 min-h-[82vh] items-center')"
+        >
+          <!-- Left Column: Gauge, Live Telemetry -->
+          <div
+            class="col-span-5 flex flex-col items-center justify-between bg-white/[0.02] border border-white/5 backdrop-blur-xl"
+            :class="isCompact ? 'p-2.5 rounded-2xl h-full gap-1.5' : 'p-4 lg:p-6 rounded-3xl h-full gap-3'"
+          >
+            <div class="w-full flex items-center justify-between text-gray-400 border-b border-white/5 shrink-0" :class="isCompact ? 'text-[10px] pb-1.5' : 'text-xs pb-2.5'">
+              <div class="flex items-center space-x-1">
+                <span class="text-gray-400">RF</span>
+                <div class="flex items-end space-x-0.5 h-3">
                   <span v-for="bar in 5" :key="bar" class="w-1 rounded-sm transition-all"
                     :class="bar <= dispenser.telemetry.rf_link_quality ? 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.5)]' : 'bg-gray-700'"
                     :style="{ height: (bar * 20) + '%' }"></span>
                 </div>
               </div>
-              <!-- Right: Filter 4-bar indicator & local dispensed liters -->
-              <div class="flex items-center space-x-2 text-xs">
-                <span class="text-gray-400">濾芯:</span>
-                <div v-if="!dispenser.isFilterExpired.value" class="flex items-center space-x-1 font-mono">
-                  <span class="text-gray-500">[</span>
-                  <span v-for="bar in 4" :key="bar" class="w-2.5 h-2.5 rounded-sm transition-all inline-block"
-                    :class="bar <= dispenser.filterBars.value ? (dispenser.filterBars.value === 1 ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.6)]' : 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.6)]') : 'bg-gray-800 border border-gray-700'"></span>
-                  <span class="text-gray-500">]</span>
+              <div class="flex items-center space-x-1.5">
+                <span class="text-gray-400">濾芯</span>
+                <div v-if="!dispenser.isFilterExpired.value" class="flex items-center space-x-0.5 font-mono">
+                  <span v-for="bar in 4" :key="bar" class="rounded-sm transition-all inline-block"
+                    :class="[
+                      isCompact ? 'w-1.5 h-1.5' : 'w-2.5 h-2.5',
+                      bar <= dispenser.filterBars.value ? (dispenser.filterBars.value === 1 ? 'bg-amber-400' : 'bg-cyan-400') : 'bg-gray-800 border border-gray-700'
+                    ]"></span>
                 </div>
-                <div v-else class="flex items-center space-x-1">
-                  <button 
-                    @click="$emit('open-engineering', 'filter')" 
-                    class="px-2 py-0.5 text-[11px] font-bold rounded bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30 animate-pulse cursor-pointer"
-                  >
-                    ⚠️ 需更換濾芯
-                  </button>
-                </div>
-                <span class="text-[11px] font-mono text-cyan-300">({{ dispenser.totalDispensedLText.value }})</span>
+                <button
+                  v-else
+                  @click="$emit('open-engineering', 'filter')" 
+                  class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-500/20 text-red-400 border border-red-500/50 animate-pulse cursor-pointer"
+                >⚠️ 換濾芯</button>
+                <span class="font-mono text-cyan-300" :class="isCompact ? 'text-[9px]' : 'text-[11px]'">{{ dispenser.totalDispensedLText.value }}</span>
               </div>
             </div>
 
-            <!-- Filter Replacement Alert Banner (Landscape) -->
+            <!-- Filter Replacement Alert Banner -->
             <div 
               v-if="dispenser.isFilterExpired.value" 
-              class="w-full p-2.5 bg-gradient-to-r from-red-950/80 via-amber-950/60 to-red-950/80 border border-red-500/70 rounded-xl flex items-center justify-between text-xs text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.35)] animate-pulse"
+              class="w-full p-1.5 bg-gradient-to-r from-red-950/80 via-amber-950/60 to-red-950/80 border border-red-500/70 rounded-xl flex items-center justify-between text-[10px] text-red-200 animate-pulse shrink-0"
             >
-              <div class="flex items-center space-x-2">
-                <span class="text-base">⚠️</span>
-                <span><strong>更換濾芯提示：</strong>主機更換濾芯燈已亮起，請更換全新濾芯！</span>
-              </div>
+              <span><strong>⚠️ 需換濾芯</strong></span>
               <button 
                 @click="$emit('open-engineering', 'filter')" 
-                class="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white font-bold rounded text-xs whitespace-nowrap shadow transition active:scale-95 cursor-pointer"
-              >
-                更換重設 ➔
-              </button>
+                class="px-2 py-0.5 bg-red-600 text-white font-bold rounded text-[9px] cursor-pointer"
+              >重設</button>
             </div>
 
-            <circular-gauge
-              :target-temp="dispenser.targetTemp.value"
-              :current-temp="dispenser.telemetry.current_temp"
-              :dispensed-ml="dispenser.telemetry.dispensed_ml"
-              :target-ml="dispenser.targetVolume.value"
-              :is-continuous="dispenser.isContinuous.value"
-              :state="dispenser.telemetry.state"
-              :theme-color="dispenser.themeColor.value"
-              :size="280"
-              :recipe-runner="dispenser.recipeRunner.value"
-            ></circular-gauge>
+            <div class="flex-1 min-h-0 flex items-center justify-center w-full">
+              <circular-gauge
+                :target-temp="dispenser.targetTemp.value"
+                :current-temp="dispenser.telemetry.current_temp"
+                :dispensed-ml="dispenser.telemetry.dispensed_ml"
+                :target-ml="dispenser.targetVolume.value"
+                :is-continuous="dispenser.isContinuous.value"
+                :state="dispenser.telemetry.state"
+                :theme-color="dispenser.themeColor.value"
+                :size="gaugeSize"
+                :recipe-runner="dispenser.recipeRunner.value"
+              ></circular-gauge>
+            </div>
 
-            <div class="w-full grid grid-cols-2 gap-3 text-center">
-              <div class="p-2.5 bg-black/30 border border-white/5 rounded-xl">
-                <div class="text-[11px] text-gray-500">即時水溫</div>
-                <div class="text-lg font-mono font-bold text-white mt-0.5">{{ dispenser.telemetry.current_temp }}°C</div>
+            <div class="w-full grid grid-cols-2 shrink-0 text-center" :class="isCompact ? 'gap-1.5' : 'gap-3'">
+              <div class="bg-black/35 border border-white/5 rounded-xl" :class="isCompact ? 'py-1 px-1.5' : 'p-2.5'">
+                <div class="text-gray-500" :class="isCompact ? 'text-[9px]' : 'text-[11px]'">即時水溫</div>
+                <div class="font-mono font-bold text-white" :class="isCompact ? 'text-sm leading-tight' : 'text-lg mt-0.5'">{{ dispenser.telemetry.current_temp }}°C</div>
               </div>
-              <div class="p-2.5 bg-black/30 border border-white/5 rounded-xl">
-                <div class="text-[11px] text-gray-500">已出水量</div>
-                <div class="text-lg font-mono font-bold text-white mt-0.5">{{ dispenser.telemetry.dispensed_ml }} ml</div>
+              <div class="bg-black/35 border border-white/5 rounded-xl" :class="isCompact ? 'py-1 px-1.5' : 'p-2.5'">
+                <div class="text-gray-500" :class="isCompact ? 'text-[9px]' : 'text-[11px]'">已出水量</div>
+                <div class="font-mono font-bold text-white" :class="isCompact ? 'text-sm leading-tight' : 'text-lg mt-0.5'">{{ dispenser.telemetry.dispensed_ml }} ml</div>
               </div>
             </div>
 
-            <!-- Quick Engineering Diagnostic Button in Landscape -->
+            <!-- Quick Engineering Diagnostic Button (Desktop Web Mode Only; Rail already has Engineering) -->
             <button
+              v-if="!(layout && layout.isControllerMode)"
               @click="$emit('open-engineering')"
-              class="w-full py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-xl text-xs font-semibold text-gray-300 flex items-center justify-center space-x-2 transition cursor-pointer"
+              class="w-full py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-xl text-xs font-semibold text-gray-300 flex items-center justify-center space-x-2 transition cursor-pointer shrink-0"
             >
               <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -7362,13 +7768,14 @@
           </div>
 
           <!-- Right Column: Temperature, Volume Controls & Core Button -->
-          <div class="col-span-12 md:col-span-7 flex flex-col justify-between p-6 bg-white/[0.02] border border-white/5 rounded-3xl backdrop-blur-xl space-y-4">
-
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs text-gray-400 font-medium px-1">
+          <div
+            class="col-span-7 flex flex-col justify-between bg-white/[0.02] border border-white/5 backdrop-blur-xl h-full overflow-y-auto no-scrollbar"
+            :class="isCompact ? 'p-2.5 rounded-2xl gap-1.5' : 'p-4 lg:p-6 rounded-3xl gap-3.5'"
+          >
+            <div :class="isCompact ? 'space-y-1' : 'space-y-1.5'">
+              <div class="flex items-center justify-between text-gray-300 font-medium px-0.5" :class="isCompact ? 'text-[10px]' : 'text-xs'">
                 <div class="flex items-center space-x-1.5">
-                  <span>水溫設定 Temperature</span>
+                  <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">① 選水溫</span>
                   <button
                     @click.stop="$emit('open-preset-editor', 'temp')"
                     class="text-cyan-400 hover:text-cyan-300 text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 transition cursor-pointer"
@@ -7383,15 +7790,16 @@
                 :default-temp-index="dispenser.defaultTempIndex.value"
                 :disabled="dispenser.isDispensing.value"
                 :theme-color="dispenser.themeColor.value"
+                :compact="isCompact"
                 @select-temp="dispenser.setPresetTemp"
                 @update-temp="(val) => dispenser.setPresetTemp(val)"
               ></temp-presets>
             </div>
 
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs text-gray-400 font-medium px-1">
+            <div :class="isCompact ? 'space-y-1' : 'space-y-1.5'">
+              <div class="flex items-center justify-between text-gray-300 font-medium px-0.5" :class="isCompact ? 'text-[10px]' : 'text-xs'">
                 <div class="flex items-center space-x-1.5">
-                  <span>出水量設定 Volume</span>
+                  <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">② 選水量</span>
                   <button
                     @click.stop="$emit('open-preset-editor', 'volume')"
                     class="text-cyan-400 hover:text-cyan-300 text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 transition cursor-pointer"
@@ -7399,7 +7807,7 @@
                   >✏️ 自訂</button>
                 </div>
                 <span class="font-mono text-white font-bold">
-                  {{ dispenser.isContinuous.value ? '連續自由出水' : (dispenser.isCustomVolume.value ? dispenser.customVolumeValue.value + ' ml (自定義)' : dispenser.targetVolume.value + ' ml') }}
+                  {{ dispenser.isContinuous.value ? '連續出水' : (dispenser.isCustomVolume.value ? dispenser.customVolumeValue.value + ' ml (自定義)' : dispenser.targetVolume.value + ' ml') }}
                 </span>
               </div>
               <volume-selector
@@ -7411,12 +7819,13 @@
                 :custom-volume-value="dispenser.customVolumeValue.value"
                 :disabled="dispenser.isDispensing.value"
                 :theme-color="dispenser.themeColor.value"
+                :compact="isCompact"
                 @select-volume="dispenser.setPresetVolume"
                 @update-custom-volume="dispenser.updateCustomVolume"
               ></volume-selector>
             </div>
 
-            <div class="pt-2">
+            <div class="shrink-0">
               <dispense-core-button
                 :is-dispensing="dispenser.isDispensing.value"
                 :is-heating="dispenser.isHeating.value"
@@ -7424,6 +7833,7 @@
                 :theme-color="dispenser.themeColor.value"
                 :target-temp="dispenser.targetTemp.value"
                 :recipe-runner="dispenser.recipeRunner.value"
+                :compact="isCompact"
                 @start-dispense="dispenser.triggerDispense"
                 @start-dispense-authorized="() => { dispenser.grantScaldAuthorization(); dispenser.triggerDispense(); }"
                 @stop-dispense="() => dispenser.triggerEmergencyStop('USER_CLICK')"
@@ -7610,12 +8020,15 @@
 
       const ExpressPanel = {
         components: { StatusMiniBar },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
         setup(props) {
           const cupOverride = ref('auto');
           const activeTileIdx = ref(null);
           const hold = useHoldUnlock();
+
+          const isLand = computed(() => Boolean(props.layout && props.layout.isLandscape));
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
 
           const tiles = computed(() => {
             return props.dispenser.tempPresets.value.map((p, idx) => {
@@ -7680,10 +8093,141 @@
             props.dispenser.triggerDispense();
           }
 
-          return { cupOverride, tiles, activeTileIdx, liveProgressPct, hold, onTileDown, onTileClick, startContinuousCool, getStateLabelZh };
+          return { cupOverride, tiles, activeTileIdx, liveProgressPct, hold, isLand, isCompact, onTileDown, onTileClick, startContinuousCool, getStateLabelZh };
         },
         template: `
-        <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 py-2 sm:py-4 flex flex-col space-y-3 select-none">
+        <!-- Landscape Split Layout (Phone-L / Tablet-L / Desktop) -->
+        <div
+          v-if="isLand"
+          class="w-full max-w-6xl mx-auto h-full grid grid-cols-12 items-stretch select-none"
+          :class="isCompact ? 'gap-2.5 p-2.5' : 'gap-4 p-4 lg:p-5'"
+        >
+          <!-- Left: Status Hero, Cup Override & Action -->
+          <div class="col-span-5 flex flex-col justify-between gap-2 h-full min-h-0">
+            <status-mini-bar
+              :dispenser="dispenser"
+              :compact="isCompact"
+              @open-engineering="(t) => $emit('open-engineering', t)"
+              @open-preset-editor="(t) => $emit('open-preset-editor', t)"
+              @open-recipes="$emit('open-recipes')"
+            ></status-mini-bar>
+
+            <div
+              class="flex-1 min-h-0 rounded-2xl border bg-black/55 backdrop-blur-xl flex flex-col justify-center px-3.5 transition-all"
+              :class="isCompact ? 'py-2 space-y-1' : 'py-4 space-y-2'"
+              :style="{ borderColor: dispenser.themeColor.value + '55', boxShadow: '0 0 28px ' + dispenser.themeColor.value + '18' }"
+            >
+              <div class="text-xs font-bold tracking-wide" :style="{ color: dispenser.themeColor.value }">
+                {{ getStateLabelZh(dispenser.telemetry.state) }}
+              </div>
+              <div class="font-mono tabular-nums font-black text-white leading-none" :class="isCompact ? 'text-4xl' : 'text-5xl lg:text-6xl'">
+                {{ dispenser.isDispensing.value ? dispenser.telemetry.dispensed_ml : dispenser.targetTemp.value }}
+                <span class="font-bold" :class="isCompact ? 'text-lg' : 'text-2xl'" :style="{ color: dispenser.themeColor.value }">{{ dispenser.isDispensing.value ? 'ml' : '°C' }}</span>
+              </div>
+              <div class="text-gray-400" :class="isCompact ? 'text-[10px]' : 'text-xs'">
+                {{ dispenser.isDispensing.value ? '目標 ' + dispenser.targetTemp.value + '°C · ' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml') : '點右方飲品卡直接出水 · 熱水按住 1 秒' }}
+              </div>
+            </div>
+
+            <div class="bg-white/[0.03] border border-white/10 rounded-xl p-2 space-y-1 shrink-0">
+              <div class="text-[10px] text-gray-400 font-bold">杯量選擇（選填）</div>
+              <div class="grid grid-cols-4 gap-1 text-[11px]">
+                <button
+                  v-for="opt in [{k:'auto',l:'智慧'},{k:150,l:'150'},{k:300,l:'300'},{k:500,l:'500'}]"
+                  :key="opt.k"
+                  :disabled="dispenser.isDispensing.value"
+                  @click="cupOverride = opt.k"
+                  class="py-1 rounded-lg font-bold transition cursor-pointer disabled:opacity-40"
+                  :class="cupOverride === opt.k ? 'bg-cyan-500 text-black shadow' : 'bg-white/5 text-gray-300 hover:bg-white/10'"
+                >{{ opt.l }}</button>
+              </div>
+            </div>
+
+            <button
+              v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning"
+              @click.stop="dispenser.stopRecipe"
+              class="w-full shrink-0 rounded-2xl font-black tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_30px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer"
+              :class="isCompact ? 'py-2.5 text-sm' : 'py-4 text-lg'"
+            >⏹ 中斷調飲腳本 STOP</button>
+            <button
+              v-else-if="dispenser.isDispensing.value"
+              @click.stop="dispenser.triggerEmergencyStop('USER_CLICK')"
+              class="w-full shrink-0 rounded-2xl font-black tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_30px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer"
+              :class="isCompact ? 'py-2.5 text-sm' : 'py-4 text-lg'"
+            >⏹ 停止出水 STOP ({{ dispenser.telemetry.dispensed_ml }} ml)</button>
+            <button
+              v-else
+              @click.stop="startContinuousCool"
+              class="w-full shrink-0 rounded-2xl font-extrabold tracking-wide text-cyan-200 bg-cyan-950/40 hover:bg-cyan-900/50 border border-cyan-400/50 transition active:scale-[0.98] cursor-pointer"
+              :class="isCompact ? 'py-2.5 text-xs' : 'py-3.5 text-sm'"
+            >♾️ 連續常溫出水 (60s保護)</button>
+          </div>
+
+          <!-- Right: 3x2 Full-Height Express Tiles -->
+          <div class="col-span-7 flex flex-col gap-1.5 h-full min-h-0">
+            <div class="flex items-center justify-between px-1 shrink-0" :class="isCompact ? 'text-[10px]' : 'text-xs'">
+              <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-bold">① 點卡片直接出水（熱水按住 1 秒）</span>
+              <span class="text-gray-400 hidden sm:inline">6 檔常用水溫</span>
+            </div>
+            <div class="flex-1 min-h-0 grid grid-cols-3 grid-rows-2" :class="isCompact ? 'gap-2' : 'gap-3'">
+              <button
+                v-for="tile in tiles"
+                :key="tile.idx"
+                :disabled="dispenser.isDispensing.value && activeTileIdx !== tile.idx"
+                @click.stop="onTileClick(tile)"
+                @pointerdown.stop="onTileDown(tile)"
+                @pointerup.stop="hold.cancelHold('tile-' + tile.idx)"
+                @pointerleave.stop="hold.cancelHold('tile-' + tile.idx)"
+                @pointercancel.stop="hold.cancelHold('tile-' + tile.idx)"
+                @contextmenu.prevent
+                class="relative overflow-hidden rounded-2xl border-2 flex flex-col justify-between text-left transition-all cursor-pointer active:scale-[0.97] disabled:opacity-40"
+                :class="isCompact ? 'p-2.5' : 'p-4'"
+                :style="{
+                  backgroundColor: tile.color + '12',
+                  borderColor: (dispenser.isDispensing.value && activeTileIdx === tile.idx) ? tile.color : tile.color + '55',
+                  boxShadow: (dispenser.isDispensing.value && activeTileIdx === tile.idx) ? '0 0 28px ' + tile.color + '55' : 'none'
+                }"
+              >
+                <div
+                  v-if="hold.activeHoldId.value === 'tile-' + tile.idx"
+                  class="absolute inset-y-0 left-0 bg-amber-400/35 pointer-events-none transition-all duration-75"
+                  :style="{ width: hold.holdProgress.value + '%' }"
+                ></div>
+                <div
+                  v-else-if="dispenser.isDispensing.value && activeTileIdx === tile.idx"
+                  class="absolute bottom-0 inset-x-0 pointer-events-none transition-all duration-200"
+                  :style="{ height: liveProgressPct + '%', backgroundColor: tile.color + '30' }"
+                ></div>
+
+                <div class="relative z-10 flex items-center justify-between w-full gap-1">
+                  <span class="font-black text-white truncate" :class="isCompact ? 'text-sm' : 'text-lg'">{{ tile.name }}</span>
+                  <span class="px-1.5 py-0.5 rounded-md font-bold shrink-0" :class="isCompact ? 'text-[9px]' : 'text-[11px]'" :style="{ backgroundColor: tile.color + '25', color: tile.color }">
+                    {{ tile.locked ? '🔒長按' : '▶直出' }}
+                  </span>
+                </div>
+
+                <div class="relative z-10 flex items-baseline justify-between w-full font-mono tabular-nums">
+                  <span class="font-black" :class="isCompact ? 'text-xl' : 'text-3xl'" :style="{ color: tile.color }">{{ tile.temp }}°C</span>
+                  <span class="font-extrabold text-white/90" :class="isCompact ? 'text-xs' : 'text-base'">{{ tile.vol }}<span class="text-[10px] text-gray-400 ml-0.5">ml</span></span>
+                </div>
+
+                <div v-if="hold.shortTapId.value === 'tile-' + tile.idx" class="relative z-10 text-[10px] font-bold text-amber-300 animate-bounce">
+                  按住 1 秒啟動
+                </div>
+                <div v-else-if="dispenser.isDispensing.value && activeTileIdx === tile.idx" class="relative z-10 text-[10px] font-mono font-bold text-white">
+                  {{ dispenser.telemetry.dispensed_ml }}/{{ tile.vol }}ml ({{ liveProgressPct }}%)
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Portrait Single-Screen Layout (Phone-P / Tablet-P) -->
+        <div
+          v-else
+          class="w-full mx-auto h-full flex flex-col justify-between select-none"
+          :class="layout && layout.isTablet ? 'max-w-2xl px-5 py-3 gap-3' : 'max-w-md px-3 py-2 gap-2'"
+        >
           <status-mini-bar
             :dispenser="dispenser"
             @open-engineering="(t) => $emit('open-engineering', t)"
@@ -7692,15 +8236,15 @@
           ></status-mini-bar>
 
           <div
-            class="w-full rounded-2xl border bg-black/50 backdrop-blur-xl px-4 py-3 flex items-center justify-between transition-all"
+            class="w-full rounded-2xl border bg-black/50 backdrop-blur-xl px-4 py-2.5 flex items-center justify-between transition-all shrink-0"
             :style="{ borderColor: dispenser.themeColor.value + '55', boxShadow: '0 0 28px ' + dispenser.themeColor.value + '18' }"
           >
             <div>
               <div class="text-xs font-bold tracking-wide" :style="{ color: dispenser.themeColor.value }">
                 {{ getStateLabelZh(dispenser.telemetry.state) }}
               </div>
-              <div class="text-xs text-gray-400 mt-0.5">
-                {{ dispenser.isDispensing.value ? '設定目標 ' + dispenser.targetTemp.value + '°C · ' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml') : '點低溫卡直接出 · 熱水卡按住 1 秒直接出' }}
+              <div class="text-[11px] text-gray-400 mt-0.5">
+                {{ dispenser.isDispensing.value ? '目標 ' + dispenser.targetTemp.value + '°C · ' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml') : '點低溫直出 · 熱水按住 1 秒直出' }}
               </div>
             </div>
             <div class="text-right font-mono tabular-nums">
@@ -7711,11 +8255,11 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between bg-white/[0.03] border border-white/10 rounded-xl px-3 py-1.5 text-xs">
-            <span class="text-gray-400 font-medium">預設杯量：</span>
+          <div class="flex items-center justify-between bg-white/[0.03] border border-white/10 rounded-xl px-3 py-1.5 text-xs shrink-0">
+            <span class="text-gray-400 font-medium">杯量：</span>
             <div class="flex items-center space-x-1.5">
               <button
-                v-for="opt in [{k:'auto',l:'智慧搭配'},{k:150,l:'150ml'},{k:300,l:'300ml'},{k:500,l:'500ml'}]"
+                v-for="opt in [{k:'auto',l:'智慧'},{k:150,l:'150ml'},{k:300,l:'300ml'},{k:500,l:'500ml'}]"
                 :key="opt.k"
                 :disabled="dispenser.isDispensing.value"
                 @click="cupOverride = opt.k"
@@ -7725,7 +8269,10 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+          <div
+            class="flex-1 min-h-0 grid"
+            :class="layout && layout.isTablet ? 'grid-cols-3 grid-rows-2 gap-3.5' : 'grid-cols-2 grid-rows-3 gap-2.5'"
+          >
             <button
               v-for="tile in tiles"
               :key="tile.idx"
@@ -7736,7 +8283,7 @@
               @pointerleave.stop="hold.cancelHold('tile-' + tile.idx)"
               @pointercancel.stop="hold.cancelHold('tile-' + tile.idx)"
               @contextmenu.prevent
-              class="relative overflow-hidden rounded-2xl border-2 p-3.5 sm:p-4 min-h-[108px] sm:min-h-[124px] flex flex-col justify-between text-left transition-all cursor-pointer active:scale-[0.97] disabled:opacity-40"
+              class="relative overflow-hidden rounded-2xl border-2 p-3 sm:p-4 flex flex-col justify-between text-left transition-all cursor-pointer active:scale-[0.97] disabled:opacity-40"
               :style="{
                 backgroundColor: tile.color + '12',
                 borderColor: (dispenser.isDispensing.value && activeTileIdx === tile.idx) ? tile.color : tile.color + '55',
@@ -7756,20 +8303,20 @@
 
               <div class="relative z-10 flex items-center justify-between w-full">
                 <span class="text-base sm:text-lg font-black text-white">{{ tile.name }}</span>
-                <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" :style="{ backgroundColor: tile.color + '25', color: tile.color }">
+                <span class="text-[11px] px-1.5 py-0.5 rounded-md font-bold" :style="{ backgroundColor: tile.color + '25', color: tile.color }">
                   {{ tile.locked ? '🔒 長按' : '▶ 直出' }}
                 </span>
               </div>
 
-              <div class="relative z-10 flex items-baseline justify-between w-full mt-2 font-mono tabular-nums">
+              <div class="relative z-10 flex items-baseline justify-between w-full mt-1 font-mono tabular-nums">
                 <span class="text-2xl sm:text-3xl font-black" :style="{ color: tile.color }">{{ tile.temp }}°C</span>
                 <span class="text-sm sm:text-base font-extrabold text-white/90">{{ tile.vol }} <span class="text-xs text-gray-400">ml</span></span>
               </div>
 
-              <div v-if="hold.shortTapId.value === 'tile-' + tile.idx" class="relative z-10 text-[11px] font-bold text-amber-300 mt-1 animate-bounce">
-                請按住卡片 1 秒啟動熱水
+              <div v-if="hold.shortTapId.value === 'tile-' + tile.idx" class="relative z-10 text-[10px] font-bold text-amber-300 animate-bounce">
+                請按住 1 秒啟動熱水
               </div>
-              <div v-else-if="dispenser.isDispensing.value && activeTileIdx === tile.idx" class="relative z-10 text-xs font-mono font-bold text-white mt-1">
+              <div v-else-if="dispenser.isDispensing.value && activeTileIdx === tile.idx" class="relative z-10 text-xs font-mono font-bold text-white">
                 {{ dispenser.telemetry.dispensed_ml }} / {{ tile.vol }} ml ({{ liveProgressPct }}%)
               </div>
             </button>
@@ -7778,28 +8325,31 @@
           <button
             v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning"
             @click.stop="dispenser.stopRecipe"
-            class="w-full py-5 rounded-2xl font-black text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_35px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer"
+            class="w-full py-4 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_35px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer shrink-0"
           >⏹ 中斷調飲腳本 STOP</button>
           <button
             v-else-if="dispenser.isDispensing.value"
             @click.stop="dispenser.triggerEmergencyStop('USER_CLICK')"
-            class="w-full py-5 rounded-2xl font-black text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_35px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer"
+            class="w-full py-4 sm:py-5 rounded-2xl font-black text-lg sm:text-xl tracking-wider text-white bg-gradient-to-r from-red-600 via-rose-600 to-red-700 border-2 border-red-400 shadow-[0_0_35px_rgba(239,68,68,0.65)] animate-pulse cursor-pointer shrink-0"
           >⏹ 停止出水 STOP ({{ dispenser.telemetry.dispensed_ml }} ml)</button>
           <button
             v-else
             @click.stop="startContinuousCool"
-            class="w-full py-4 rounded-2xl font-extrabold text-base tracking-wide text-cyan-200 bg-cyan-950/40 hover:bg-cyan-900/50 border border-cyan-400/50 transition active:scale-[0.98] cursor-pointer"
-          >♾️ 連續常溫出水（60秒自動保護，再按下方紅鈕停止）</button>
+            class="w-full py-3.5 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide text-cyan-200 bg-cyan-950/40 hover:bg-cyan-900/50 border border-cyan-400/50 transition active:scale-[0.98] cursor-pointer shrink-0"
+          >♾️ 連續常溫出水（60秒自動保護）</button>
         </div>
       `
       };
 
       const SeniorPanel = {
         components: { StatusMiniBar },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
         setup(props) {
           const hold = useHoldUnlock();
+
+          const isLand = computed(() => Boolean(props.layout && props.layout.isLandscape));
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
 
           const fourTemps = computed(() => {
             const list = props.dispenser.tempPresets.value || [];
@@ -7831,14 +8381,142 @@
             );
           }
 
-          return { hold, fourTemps, threeVols, zhStatus, onMainHoldStart, getThemeColorForTemp };
+          return { hold, isLand, isCompact, fourTemps, threeVols, zhStatus, onMainHoldStart, getThemeColorForTemp };
         },
         template: `
-        <div class="w-full max-w-xl mx-auto px-3 sm:px-5 py-2 sm:py-4 flex flex-col space-y-3.5 select-none">
+        <!-- Landscape Split Layout -->
+        <div
+          v-if="isLand"
+          class="w-full max-w-6xl mx-auto h-full grid grid-cols-12 items-stretch select-none"
+          :class="isCompact ? 'gap-2.5 p-2.5' : 'gap-4 p-4 lg:p-5'"
+        >
+          <!-- Left: Giant Status Readout & Action Button -->
+          <div class="col-span-5 flex flex-col justify-between gap-2 h-full min-h-0">
+            <status-mini-bar :dispenser="dispenser" :compact="true" @open-engineering="(t) => $emit('open-engineering', t)"></status-mini-bar>
+
+            <div
+              class="flex-1 min-h-0 rounded-3xl border-2 bg-black/75 px-4 flex flex-col items-center justify-center text-center transition-all"
+              :class="isCompact ? 'py-2 space-y-1' : 'py-5 space-y-2'"
+              :style="{ borderColor: dispenser.themeColor.value }"
+            >
+              <div
+                class="inline-block px-3 py-0.5 rounded-full font-black"
+                :class="isCompact ? 'text-xs' : 'text-sm sm:text-base'"
+                :style="{ backgroundColor: dispenser.themeColor.value + '25', color: dispenser.themeColor.value }"
+              >{{ zhStatus }}</div>
+
+              <div class="flex items-baseline justify-center space-x-1.5 font-mono tabular-nums">
+                <span class="font-black text-white leading-none" :class="isCompact ? 'text-5xl' : 'text-6xl lg:text-7xl'">
+                  {{ dispenser.isDispensing.value ? dispenser.telemetry.dispensed_ml : dispenser.targetTemp.value }}
+                </span>
+                <span class="font-black" :class="isCompact ? 'text-xl' : 'text-2xl sm:text-3xl'" :style="{ color: dispenser.themeColor.value }">
+                  {{ dispenser.isDispensing.value ? '毫升' : '度' }}
+                </span>
+              </div>
+
+              <div class="font-bold text-gray-200" :class="isCompact ? 'text-xs' : 'text-base sm:text-lg'">
+                {{ dispenser.isDispensing.value
+                  ? ('目標 ' + dispenser.targetTemp.value + ' 度 · ' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' 毫升'))
+                  : ('每次出水：' + (dispenser.isContinuous.value ? '連續放水' : dispenser.targetVolume.value + ' 毫升')) }}
+              </div>
+            </div>
+
+            <button
+              v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning"
+              @click.stop="dispenser.stopRecipe"
+              class="w-full rounded-2xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white font-black shadow-[0_0_35px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer shrink-0"
+              :class="isCompact ? 'min-h-[52px] text-xl' : 'min-h-[76px] text-2xl'"
+            >⏹ 馬上停止</button>
+            <button
+              v-else-if="dispenser.isDispensing.value"
+              @click.stop="dispenser.triggerEmergencyStop('USER_CLICK')"
+              class="w-full rounded-2xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white font-black shadow-[0_0_35px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer shrink-0"
+              :class="isCompact ? 'min-h-[52px] text-xl' : 'min-h-[76px] text-2xl'"
+            >⏹ 馬上停水</button>
+            <div v-else-if="dispenser.isLocked.value" class="w-full shrink-0 space-y-1">
+              <button
+                @pointerdown.stop="onMainHoldStart"
+                @pointerup.stop="hold.cancelHold('senior-unlock')"
+                @pointerleave.stop="hold.cancelHold('senior-unlock')"
+                @pointercancel.stop="hold.cancelHold('senior-unlock')"
+                @contextmenu.prevent
+                class="relative overflow-hidden w-full rounded-2xl border-2 border-amber-400 bg-amber-950/60 text-white font-black shadow-[0_0_28px_rgba(245,158,11,0.35)] cursor-pointer"
+                :class="isCompact ? 'min-h-[52px] text-base' : 'min-h-[76px] text-xl'"
+              >
+                <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-500/60 to-rose-500/70 pointer-events-none transition-all duration-75" :style="{ width: hold.holdProgress.value + '%' }"></div>
+                <span class="relative z-10">
+                  {{ hold.activeHoldId.value === 'senior-unlock' ? '解鎖中 ' + hold.holdProgress.value + '%' : '🔒 按住 1 秒放熱水 (' + dispenser.targetTemp.value + '度)' }}
+                </span>
+              </button>
+              <div v-if="hold.shortTapId.value === 'senior-unlock'" class="text-center text-xs font-black text-amber-300 animate-bounce">
+                ⚠️ 請「按住不放 1 秒」才會出熱水
+              </div>
+            </div>
+            <button
+              v-else
+              @click.stop="dispenser.triggerDispense"
+              class="w-full rounded-2xl border-2 font-black text-white shadow-2xl active:scale-95 transition cursor-pointer shrink-0"
+              :class="isCompact ? 'min-h-[52px] text-xl' : 'min-h-[76px] text-2xl sm:text-3xl'"
+              :style="{ backgroundColor: dispenser.themeColor.value + '28', borderColor: dispenser.themeColor.value }"
+            >▶ 點我開始出水</button>
+          </div>
+
+          <!-- Right: Giant Temp & Volume Grid -->
+          <div class="col-span-7 flex flex-col justify-between gap-2 h-full min-h-0">
+            <div class="flex-1 min-h-0 flex flex-col gap-1.5">
+              <div class="text-xs font-bold text-cyan-300 px-1 shrink-0">① 選水溫</div>
+              <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2" :class="isCompact ? 'gap-2' : 'gap-3'">
+                <button
+                  v-for="(item, idx) in fourTemps"
+                  :key="idx"
+                  :disabled="dispenser.isDispensing.value"
+                  @click="dispenser.setPresetTemp(item.temp)"
+                  class="rounded-2xl border-2 px-4 flex items-center justify-between transition active:scale-95 cursor-pointer disabled:opacity-40"
+                  :style="{
+                    backgroundColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) + '26' : 'rgba(255,255,255,0.04)',
+                    borderColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) : 'rgba(255,255,255,0.14)'
+                  }"
+                >
+                  <span class="font-black text-white" :class="isCompact ? 'text-xl' : 'text-2xl lg:text-3xl'">{{ item.name }}</span>
+                  <span class="font-black font-mono" :class="isCompact ? 'text-2xl' : 'text-3xl lg:text-4xl'" :style="{ color: getThemeColorForTemp(item.temp) }">{{ item.temp }}°</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5 shrink-0">
+              <div class="text-xs font-bold text-cyan-300 px-1">② 選杯量</div>
+              <div class="grid grid-cols-3" :class="isCompact ? 'gap-2' : 'gap-3'">
+                <button
+                  v-for="(v, idx) in threeVols"
+                  :key="idx"
+                  :disabled="dispenser.isDispensing.value"
+                  @click="dispenser.setPresetVolume(v.vol)"
+                  class="rounded-2xl border-2 px-2 flex flex-col items-center justify-center transition active:scale-95 cursor-pointer disabled:opacity-40"
+                  :class="[
+                    isCompact ? 'min-h-[58px] py-1.5' : 'min-h-[82px] py-2.5',
+                    (!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol)
+                      ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                      : 'bg-white/[0.04] border-white/15 text-gray-200'
+                  ]"
+                >
+                  <span class="font-black" :class="isCompact ? 'text-base' : 'text-lg lg:text-xl'">{{ v.name }}</span>
+                  <span class="font-black font-mono text-cyan-300" :class="isCompact ? 'text-base' : 'text-xl lg:text-2xl'">{{ v.vol }} ml</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Portrait Single-Screen Layout -->
+        <div
+          v-else
+          class="w-full mx-auto h-full flex flex-col justify-between select-none"
+          :class="layout && layout.isTablet ? 'max-w-2xl px-6 py-4 gap-4' : 'max-w-xl px-3 py-2 gap-2.5'"
+        >
           <status-mini-bar :dispenser="dispenser" :compact="true" @open-engineering="(t) => $emit('open-engineering', t)"></status-mini-bar>
 
           <div
-            class="w-full rounded-3xl border-2 bg-black/70 px-5 py-5 text-center space-y-2 transition-all"
+            class="flex-1 min-h-0 max-h-[260px] w-full rounded-3xl border-2 bg-black/70 px-5 py-4 flex flex-col items-center justify-center text-center space-y-1.5 transition-all"
             :style="{ borderColor: dispenser.themeColor.value }"
           >
             <div
@@ -7855,78 +8533,84 @@
               </span>
             </div>
 
-            <div class="text-lg sm:text-xl font-bold text-gray-200">
+            <div class="text-base sm:text-xl font-bold text-gray-200">
               {{ dispenser.isDispensing.value
                 ? ('目標 ' + dispenser.targetTemp.value + ' 度 · ' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' 毫升'))
                 : ('每次出水：' + (dispenser.isContinuous.value ? '連續放水' : dispenser.targetVolume.value + ' 毫升')) }}
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <button
-              v-for="(item, idx) in fourTemps"
-              :key="idx"
-              :disabled="dispenser.isDispensing.value"
-              @click="dispenser.setPresetTemp(item.temp)"
-              class="min-h-[76px] sm:min-h-[86px] rounded-2xl border-2 px-4 py-3 flex items-center justify-between transition active:scale-95 cursor-pointer disabled:opacity-40"
-              :style="{
-                backgroundColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) + '26' : 'rgba(255,255,255,0.04)',
-                borderColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) : 'rgba(255,255,255,0.14)'
-              }"
-            >
-              <span class="text-xl sm:text-2xl font-black text-white">{{ item.name }}</span>
-              <span class="text-2xl sm:text-3xl font-black font-mono" :style="{ color: getThemeColorForTemp(item.temp) }">{{ item.temp }}°</span>
-            </button>
+          <div class="space-y-1.5 shrink-0">
+            <div class="text-xs font-bold text-cyan-300 px-1">① 選水溫</div>
+            <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <button
+                v-for="(item, idx) in fourTemps"
+                :key="idx"
+                :disabled="dispenser.isDispensing.value"
+                @click="dispenser.setPresetTemp(item.temp)"
+                class="min-h-[70px] sm:min-h-[92px] rounded-2xl border-2 px-4 py-2.5 flex items-center justify-between transition active:scale-95 cursor-pointer disabled:opacity-40"
+                :style="{
+                  backgroundColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) + '26' : 'rgba(255,255,255,0.04)',
+                  borderColor: ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? getThemeColorForTemp(item.temp) : 'rgba(255,255,255,0.14)'
+                }"
+              >
+                <span class="text-xl sm:text-2xl font-black text-white">{{ item.name }}</span>
+                <span class="text-2xl sm:text-3xl font-black font-mono" :style="{ color: getThemeColorForTemp(item.temp) }">{{ item.temp }}°</span>
+              </button>
+            </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
-            <button
-              v-for="(v, idx) in threeVols"
-              :key="idx"
-              :disabled="dispenser.isDispensing.value"
-              @click="dispenser.setPresetVolume(v.vol)"
-              class="min-h-[72px] rounded-2xl border-2 px-2 py-2.5 flex flex-col items-center justify-center transition active:scale-95 cursor-pointer disabled:opacity-40"
-              :class="(!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol)
-                ? 'bg-cyan-500/20 border-cyan-400 text-white'
-                : 'bg-white/[0.04] border-white/15 text-gray-200'"
-            >
-              <span class="text-base sm:text-lg font-black">{{ v.name }}</span>
-              <span class="text-lg sm:text-xl font-black font-mono text-cyan-300">{{ v.vol }} ml</span>
-            </button>
+          <div class="space-y-1.5 shrink-0">
+            <div class="text-xs font-bold text-cyan-300 px-1">② 選杯量</div>
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+              <button
+                v-for="(v, idx) in threeVols"
+                :key="idx"
+                :disabled="dispenser.isDispensing.value"
+                @click="dispenser.setPresetVolume(v.vol)"
+                class="min-h-[64px] sm:min-h-[82px] rounded-2xl border-2 px-2 py-2 flex flex-col items-center justify-center transition active:scale-95 cursor-pointer disabled:opacity-40"
+                :class="(!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol)
+                  ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                  : 'bg-white/[0.04] border-white/15 text-gray-200'"
+              >
+                <span class="text-base sm:text-lg font-black">{{ v.name }}</span>
+                <span class="text-lg sm:text-xl font-black font-mono text-cyan-300">{{ v.vol }} ml</span>
+              </button>
+            </div>
           </div>
 
           <button
             v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning"
             @click.stop="dispenser.stopRecipe"
-            class="w-full min-h-[84px] rounded-3xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white text-2xl sm:text-3xl font-black shadow-[0_0_40px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer"
+            class="w-full min-h-[72px] sm:min-h-[88px] rounded-3xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white text-2xl sm:text-3xl font-black shadow-[0_0_40px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer shrink-0"
           >⏹ 馬上停止</button>
           <button
             v-else-if="dispenser.isDispensing.value"
             @click.stop="dispenser.triggerEmergencyStop('USER_CLICK')"
-            class="w-full min-h-[84px] rounded-3xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white text-2xl sm:text-3xl font-black shadow-[0_0_40px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer"
+            class="w-full min-h-[72px] sm:min-h-[88px] rounded-3xl bg-red-600 hover:bg-red-500 border-2 border-red-300 text-white text-2xl sm:text-3xl font-black shadow-[0_0_40px_rgba(239,68,68,0.6)] animate-pulse cursor-pointer shrink-0"
           >⏹ 馬上停水</button>
-          <div v-else-if="dispenser.isLocked.value" class="w-full space-y-1.5">
+          <div v-else-if="dispenser.isLocked.value" class="w-full space-y-1.5 shrink-0">
             <button
               @pointerdown.stop="onMainHoldStart"
               @pointerup.stop="hold.cancelHold('senior-unlock')"
               @pointerleave.stop="hold.cancelHold('senior-unlock')"
               @pointercancel.stop="hold.cancelHold('senior-unlock')"
               @contextmenu.prevent
-              class="relative overflow-hidden w-full min-h-[84px] rounded-3xl border-2 border-amber-400 bg-amber-950/60 text-white text-xl sm:text-2xl font-black shadow-[0_0_30px_rgba(245,158,11,0.35)] cursor-pointer"
+              class="relative overflow-hidden w-full min-h-[72px] sm:min-h-[88px] rounded-3xl border-2 border-amber-400 bg-amber-950/60 text-white text-xl sm:text-2xl font-black shadow-[0_0_30px_rgba(245,158,11,0.35)] cursor-pointer"
             >
               <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-500/60 to-rose-500/70 pointer-events-none transition-all duration-75" :style="{ width: hold.holdProgress.value + '%' }"></div>
               <span class="relative z-10">
                 {{ hold.activeHoldId.value === 'senior-unlock' ? '按住不放 解鎖中 ' + hold.holdProgress.value + '%' : '🔒 按住 1 秒放熱水 (' + dispenser.targetTemp.value + '度)' }}
               </span>
             </button>
-            <div v-if="hold.shortTapId.value === 'senior-unlock'" class="text-center text-base font-black text-amber-300 animate-bounce">
+            <div v-if="hold.shortTapId.value === 'senior-unlock'" class="text-center text-sm sm:text-base font-black text-amber-300 animate-bounce">
               ⚠️ 滾燙熱水請「按住不放 1 秒」才會出水
             </div>
           </div>
           <button
             v-else
             @click.stop="dispenser.triggerDispense"
-            class="w-full min-h-[84px] rounded-3xl border-2 text-2xl sm:text-3xl font-black text-white shadow-2xl active:scale-95 transition cursor-pointer"
+            class="w-full min-h-[72px] sm:min-h-[88px] rounded-3xl border-2 text-2xl sm:text-3xl font-black text-white shadow-2xl active:scale-95 transition cursor-pointer shrink-0"
             :style="{ backgroundColor: dispenser.themeColor.value + '28', borderColor: dispenser.themeColor.value }"
           >▶ 點我開始出水</button>
         </div>
@@ -7935,11 +8619,14 @@
 
       const ChronoPanel = {
         components: { StatusMiniBar, DispenseCoreButton },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
         setup(props) {
           const SWEEP_START = -125;
           const SWEEP_END = 125;
+
+          const isLand = computed(() => Boolean(props.layout && props.layout.isLandscape));
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
 
           const displayedTemp = computed(() =>
             props.dispenser.isDispensing.value ? props.dispenser.telemetry.current_temp : props.dispenser.targetTemp.value
@@ -7976,12 +8663,148 @@
           }
 
           return {
+            isLand, isCompact,
             displayedTemp, tempTrackArc, tempFillArc, tempNeedleTip,
             flowTrackArc, flowFillArc, flowNeedleTip, stepTemp, stepVol
           };
         },
         template: `
-        <div class="w-full max-w-4xl mx-auto px-3 sm:px-5 py-2 sm:py-4 flex flex-col space-y-3.5 select-none">
+        <!-- Landscape Cockpit Split Layout -->
+        <div
+          v-if="isLand"
+          class="w-full max-w-6xl mx-auto h-full grid grid-cols-12 items-stretch select-none"
+          :class="isCompact ? 'gap-2.5 p-2.5' : 'gap-4 p-4 lg:p-5'"
+        >
+          <!-- Left: Twin Cockpit SVG Dials -->
+          <div class="col-span-6 flex flex-col justify-between gap-2 h-full min-h-0">
+            <status-mini-bar
+              :dispenser="dispenser"
+              :compact="isCompact"
+              @open-engineering="(t) => $emit('open-engineering', t)"
+              @open-preset-editor="(t) => $emit('open-preset-editor', t)"
+              @open-recipes="$emit('open-recipes')"
+            ></status-mini-bar>
+
+            <div class="flex-1 min-h-0 grid grid-cols-2 items-stretch" :class="isCompact ? 'gap-2' : 'gap-3.5'">
+              <div class="relative rounded-3xl bg-white/[0.025] border border-white/10 p-2 sm:p-4 flex flex-col items-center justify-center backdrop-blur-xl min-h-0">
+                <div class="text-[10px] font-mono tracking-widest text-gray-400 uppercase mb-0.5">THERMAL · 水溫</div>
+                <svg viewBox="0 0 200 175" class="w-full" :class="isCompact ? 'max-w-[155px]' : 'max-w-[215px]'">
+                  <path :d="tempTrackArc" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
+                  <path v-if="tempFillArc" :d="tempFillArc" fill="none" :stroke="dispenser.themeColor.value" stroke-width="10" stroke-linecap="round" class="transition-all duration-200" />
+                  <line x1="100" y1="100" :x2="tempNeedleTip.x" :y2="tempNeedleTip.y" :stroke="dispenser.themeColor.value" stroke-width="3.5" stroke-linecap="round" class="transition-all duration-200" />
+                  <circle cx="100" cy="100" r="7" fill="#0F172A" :stroke="dispenser.themeColor.value" stroke-width="3" />
+                  <text x="100" y="138" text-anchor="middle" fill="#FFFFFF" class="font-mono font-black" style="font-size:28px">{{ displayedTemp }}°</text>
+                  <text x="100" y="158" text-anchor="middle" fill="#94A3B8" class="font-mono" style="font-size:11px">目標 {{ dispenser.targetTemp.value }}°C</text>
+                </svg>
+              </div>
+
+              <div class="relative rounded-3xl bg-white/[0.025] border border-white/10 p-2 sm:p-4 flex flex-col items-center justify-center backdrop-blur-xl min-h-0">
+                <div class="text-[10px] font-mono tracking-widest text-gray-400 uppercase mb-0.5">FLOW · 水量</div>
+                <svg viewBox="0 0 200 175" class="w-full" :class="isCompact ? 'max-w-[155px]' : 'max-w-[215px]'">
+                  <path :d="flowTrackArc" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
+                  <path v-if="flowFillArc" :d="flowFillArc" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" class="transition-all duration-150" />
+                  <line x1="100" y1="100" :x2="flowNeedleTip.x" :y2="flowNeedleTip.y" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" class="transition-all duration-150" />
+                  <circle cx="100" cy="100" r="7" fill="#0F172A" stroke="#38BDF8" stroke-width="3" />
+                  <text x="100" y="138" text-anchor="middle" fill="#FFFFFF" class="font-mono font-black" style="font-size:28px">
+                    {{ dispenser.isDispensing.value ? dispenser.telemetry.dispensed_ml : (dispenser.isContinuous.value ? '∞' : dispenser.targetVolume.value) }}
+                  </text>
+                  <text x="100" y="158" text-anchor="middle" fill="#94A3B8" class="font-mono" style="font-size:11px">
+                    {{ dispenser.isDispensing.value ? ('目標 ' + (dispenser.isContinuous.value ? '連續' : dispenser.targetVolume.value + 'ml')) : 'ml 目標' }}
+                  </text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Controls & Core Action -->
+          <div
+            class="col-span-6 h-full rounded-3xl bg-white/[0.025] border border-white/10 flex flex-col justify-between min-h-0"
+            :class="isCompact ? 'p-2.5 gap-2' : 'p-4 lg:p-5 gap-3'"
+          >
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs px-0.5">
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">① 選水溫</span>
+                <span class="font-mono font-bold text-white">{{ dispenser.targetTemp.value }}°C</span>
+              </div>
+              <div class="flex items-center justify-between gap-1.5">
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40 shrink-0" :class="isCompact ? 'px-2 py-1.5' : 'px-2.5 py-2.5'">-1°</button>
+                <div class="flex-1 grid grid-cols-3 gap-1">
+                  <button
+                    v-for="(item, idx) in dispenser.tempPresets.value"
+                    :key="idx"
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetTemp(item.temp)"
+                    class="rounded-lg border text-center transition cursor-pointer disabled:opacity-40"
+                    :class="[
+                      isCompact ? 'py-1' : 'py-2',
+                      ((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? 'bg-white/15 border-cyan-400 text-white font-black' : 'bg-black/30 border-white/10 text-gray-300'
+                    ]"
+                  >
+                    <div class="text-xs font-mono font-bold leading-tight">{{ item.temp }}°</div>
+                    <div class="text-[9px] text-gray-400 truncate px-0.5 leading-tight">{{ item.name }}</div>
+                  </button>
+                </div>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40 shrink-0" :class="isCompact ? 'px-2 py-1.5' : 'px-2.5 py-2.5'">+1°</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs px-0.5">
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">② 選水量</span>
+                <span class="font-mono font-bold text-white">{{ dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml' }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-1.5">
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40 shrink-0" :class="isCompact ? 'px-1.5 py-1.5' : 'px-2.5 py-2.5'">-50</button>
+                <div class="flex-1 grid grid-cols-4 gap-1">
+                  <button
+                    v-for="(v, idx) in dispenser.volumePresets.value"
+                    :key="idx"
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetVolume(v.vol)"
+                    class="rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer disabled:opacity-40"
+                    :class="[
+                      isCompact ? 'py-1.5' : 'py-2.5',
+                      (!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol) ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-black/30 border-white/10 text-gray-300'
+                    ]"
+                  >{{ v.vol }}</button>
+                  <button
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetVolume('CONTINUOUS')"
+                    class="rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-40"
+                    :class="[
+                      isCompact ? 'py-1.5' : 'py-2.5',
+                      dispenser.isContinuous.value ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-black/30 border-white/10 text-gray-300'
+                    ]"
+                  >♾️</button>
+                </div>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40 shrink-0" :class="isCompact ? 'px-1.5 py-1.5' : 'px-2.5 py-2.5'">+50</button>
+              </div>
+            </div>
+
+            <dispense-core-button
+              :is-dispensing="dispenser.isDispensing.value"
+              :is-heating="dispenser.isHeating.value"
+              :is-locked="dispenser.isLocked.value"
+              :theme-color="dispenser.themeColor.value"
+              :target-temp="dispenser.targetTemp.value"
+              :recipe-runner="dispenser.recipeRunner.value"
+              :compact="isCompact"
+              @start-dispense="dispenser.triggerDispense"
+              @start-dispense-authorized="() => { dispenser.grantScaldAuthorization({ silentVoice: true }); dispenser.triggerDispense(); }"
+              @stop-dispense="() => dispenser.triggerEmergencyStop('USER_CLICK')"
+              @stop-recipe="dispenser.stopRecipe"
+              @request-unlock="dispenser.grantScaldAuthorization"
+              @request-wakeup="dispenser.wakeUpHost"
+            ></dispense-core-button>
+          </div>
+        </div>
+
+        <!-- Portrait Single-Screen Layout -->
+        <div
+          v-else
+          class="w-full mx-auto h-full flex flex-col justify-between select-none"
+          :class="layout && layout.isTablet ? 'max-w-3xl px-6 py-4 gap-4' : 'max-w-md px-3 py-2 gap-2.5'"
+        >
           <status-mini-bar
             :dispenser="dispenser"
             @open-engineering="(t) => $emit('open-engineering', t)"
@@ -7989,10 +8812,10 @@
             @open-recipes="$emit('open-recipes')"
           ></status-mini-bar>
 
-          <div class="grid grid-cols-2 gap-3 sm:gap-5">
-            <div class="relative rounded-3xl bg-white/[0.025] border border-white/10 p-3 sm:p-5 flex flex-col items-center justify-center backdrop-blur-xl">
+          <div class="flex-1 min-h-0 grid grid-cols-2 gap-3 sm:gap-5 items-center">
+            <div class="relative h-full max-h-[280px] rounded-3xl bg-white/[0.025] border border-white/10 p-3 sm:p-5 flex flex-col items-center justify-center backdrop-blur-xl">
               <div class="text-[10px] sm:text-xs font-mono tracking-widest text-gray-400 uppercase mb-1">THERMAL DIAL · 水溫</div>
-              <svg viewBox="0 0 200 175" class="w-full max-w-[205px]">
+              <svg viewBox="0 0 200 175" class="w-full max-w-[215px]">
                 <path :d="tempTrackArc" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
                 <path v-if="tempFillArc" :d="tempFillArc" fill="none" :stroke="dispenser.themeColor.value" stroke-width="10" stroke-linecap="round" class="transition-all duration-200" />
                 <line x1="100" y1="100" :x2="tempNeedleTip.x" :y2="tempNeedleTip.y" :stroke="dispenser.themeColor.value" stroke-width="3.5" stroke-linecap="round" class="transition-all duration-200" />
@@ -8002,9 +8825,9 @@
               </svg>
             </div>
 
-            <div class="relative rounded-3xl bg-white/[0.025] border border-white/10 p-3 sm:p-5 flex flex-col items-center justify-center backdrop-blur-xl">
+            <div class="relative h-full max-h-[280px] rounded-3xl bg-white/[0.025] border border-white/10 p-3 sm:p-5 flex flex-col items-center justify-center backdrop-blur-xl">
               <div class="text-[10px] sm:text-xs font-mono tracking-widest text-gray-400 uppercase mb-1">FLOW METER · 水量</div>
-              <svg viewBox="0 0 200 175" class="w-full max-w-[205px]">
+              <svg viewBox="0 0 200 175" class="w-full max-w-[215px]">
                 <path :d="flowTrackArc" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
                 <path v-if="flowFillArc" :d="flowFillArc" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" class="transition-all duration-150" />
                 <line x1="100" y1="100" :x2="flowNeedleTip.x" :y2="flowNeedleTip.y" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" class="transition-all duration-150" />
@@ -8019,48 +8842,55 @@
             </div>
           </div>
 
-          <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">-1°</button>
-              <div class="flex-1 grid grid-cols-6 gap-1">
-                <button
-                  v-for="(item, idx) in dispenser.tempPresets.value"
-                  :key="idx"
-                  :disabled="dispenser.isDispensing.value"
-                  @click="dispenser.setPresetTemp(item.temp)"
-                  class="py-1.5 rounded-lg border text-center transition cursor-pointer disabled:opacity-40"
-                  :class="((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? 'bg-white/15 border-cyan-400 text-white font-black' : 'bg-black/30 border-white/10 text-gray-300'"
-                >
-                  <div class="text-xs font-mono font-bold">{{ item.temp }}°</div>
-                  <div class="text-[9px] text-gray-400 truncate px-0.5">{{ item.name }}</div>
-                </button>
+          <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2.5 shrink-0">
+            <div class="space-y-1">
+              <div class="text-[10px] font-bold text-cyan-300 px-1">① 選水溫</div>
+              <div class="flex items-center justify-between gap-2">
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">-1°</button>
+                <div class="flex-1 grid grid-cols-3 sm:grid-cols-6 gap-1">
+                  <button
+                    v-for="(item, idx) in dispenser.tempPresets.value"
+                    :key="idx"
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetTemp(item.temp)"
+                    class="py-1.5 rounded-lg border text-center transition cursor-pointer disabled:opacity-40"
+                    :class="((item.temp <= 30 && dispenser.targetTemp.value <= 30) || dispenser.targetTemp.value === item.temp) ? 'bg-white/15 border-cyan-400 text-white font-black' : 'bg-black/30 border-white/10 text-gray-300'"
+                  >
+                    <div class="text-xs font-mono font-bold">{{ item.temp }}°</div>
+                    <div class="text-[9px] text-gray-400 truncate px-0.5">{{ item.name }}</div>
+                  </button>
+                </div>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">+1°</button>
               </div>
-              <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">+1°</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2">
-              <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">-50</button>
-              <div class="flex-1 grid grid-cols-4 gap-1.5">
-                <button
-                  v-for="(v, idx) in dispenser.volumePresets.value"
-                  :key="idx"
-                  :disabled="dispenser.isDispensing.value"
-                  @click="dispenser.setPresetVolume(v.vol)"
-                  class="py-1.5 rounded-lg border text-xs font-mono font-bold transition cursor-pointer disabled:opacity-40"
-                  :class="(!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol) ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-black/30 border-white/10 text-gray-300'"
-                >{{ v.vol }}ml</button>
-                <button
-                  :disabled="dispenser.isDispensing.value"
-                  @click="dispenser.setPresetVolume('CONTINUOUS')"
-                  class="py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer disabled:opacity-40"
-                  :class="dispenser.isContinuous.value ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-black/30 border-white/10 text-gray-300'"
-                >♾️ 連續</button>
+            <div class="space-y-1">
+              <div class="text-[10px] font-bold text-cyan-300 px-1">② 選水量</div>
+              <div class="flex items-center justify-between gap-2">
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="px-2 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">-50</button>
+                <div class="flex-1 grid grid-cols-4 gap-1.5">
+                  <button
+                    v-for="(v, idx) in dispenser.volumePresets.value"
+                    :key="idx"
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetVolume(v.vol)"
+                    class="py-2 rounded-lg border text-xs font-mono font-bold transition cursor-pointer disabled:opacity-40"
+                    :class="(!dispenser.isContinuous.value && !dispenser.isCustomVolume.value && dispenser.targetVolume.value === v.vol) ? 'bg-cyan-500/20 border-cyan-400 text-white' : 'bg-black/30 border-white/10 text-gray-300'"
+                  >{{ v.vol }}ml</button>
+                  <button
+                    :disabled="dispenser.isDispensing.value"
+                    @click="dispenser.setPresetVolume('CONTINUOUS')"
+                    class="py-2 rounded-lg border text-xs font-bold transition cursor-pointer disabled:opacity-40"
+                    :class="dispenser.isContinuous.value ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-black/30 border-white/10 text-gray-300'"
+                  >♾️ 連續</button>
+                </div>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="px-2 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">+50</button>
               </div>
-              <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-40">+50</button>
             </div>
           </div>
 
           <dispense-core-button
+            class="shrink-0"
             :is-dispensing="dispenser.isDispensing.value"
             :is-heating="dispenser.isHeating.value"
             :is-locked="dispenser.isLocked.value"
@@ -8080,9 +8910,12 @@
 
       const BaristaPanel = {
         components: { StatusMiniBar, DispenseCoreButton },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
         setup(props) {
+          const isLand = computed(() => Boolean(props.layout && props.layout.isLandscape));
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
+
           const elapsedMs = ref(0);
           const flowRate = ref('0.0');
           let brewTick = null;
@@ -8157,10 +8990,139 @@
             props.dispenser.updateCustomVolume(base + delta);
           }
 
-          return { formattedTime, flowRate, brewPct, resetTimer, stepTemp, stepVol, getStateLabelZh };
+          return { isLand, isCompact, formattedTime, flowRate, brewPct, resetTimer, stepTemp, stepVol, getStateLabelZh };
         },
         template: `
-        <div class="w-full max-w-2xl mx-auto px-3 sm:px-5 py-2 sm:py-4 flex flex-col space-y-3 select-none">
+        <!-- Landscape Precision Scale Split Layout -->
+        <div
+          v-if="isLand"
+          class="w-full max-w-6xl mx-auto h-full grid grid-cols-12 items-stretch select-none"
+          :class="isCompact ? 'gap-2.5 p-2.5' : 'gap-4 p-4 lg:p-5'"
+        >
+          <!-- Left: OLED Scale Readout + Brew Shortcuts -->
+          <div class="col-span-5 flex flex-col justify-between gap-2 h-full min-h-0">
+            <status-mini-bar
+              :dispenser="dispenser"
+              :compact="isCompact"
+              @open-engineering="(t) => $emit('open-engineering', t)"
+              @open-preset-editor="(t) => $emit('open-preset-editor', t)"
+              @open-recipes="$emit('open-recipes')"
+            ></status-mini-bar>
+
+            <div
+              class="flex-1 min-h-0 rounded-3xl bg-black/80 border border-white/15 flex flex-col justify-between shadow-2xl"
+              :class="isCompact ? 'p-3 space-y-1.5' : 'p-5 space-y-3'"
+            >
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="px-2 py-0.5 rounded-full font-bold truncate max-w-[60%]" :style="{ backgroundColor: dispenser.themeColor.value + '22', color: dispenser.themeColor.value }">
+                  {{ (dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning)
+                    ? ('☕ ' + dispenser.recipeRunner.value.activeRecipe.name + ' (' + (dispenser.recipeRunner.value.currentStepIndex + 1) + '/' + dispenser.recipeRunner.value.totalSteps + ')')
+                    : getStateLabelZh(dispenser.telemetry.state) }}
+                </span>
+                <div class="flex items-center space-x-1.5 shrink-0">
+                  <span class="text-gray-400"><strong class="text-cyan-300">{{ flowRate }}</strong>ml/s</span>
+                  <button @click="resetTimer" class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-gray-300 cursor-pointer">⟲</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 border-y border-white/10 py-2 font-mono tabular-nums items-center">
+                <div class="text-left border-r border-white/10 pr-2">
+                  <div class="text-[9px] tracking-widest text-gray-500 uppercase">TIMER · 計時</div>
+                  <div class="font-black text-amber-300 mt-0.5 leading-none" :class="isCompact ? 'text-2xl' : 'text-3xl lg:text-4xl'">{{ formattedTime }}</div>
+                  <div v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning && dispenser.recipeRunner.value.currentStep && dispenser.recipeRunner.value.currentStep.type === 'PAUSE'" class="text-[10px] text-amber-400 mt-0.5 font-bold">
+                    悶蒸 {{ dispenser.recipeRunner.value.pauseRemainingSec }}s
+                  </div>
+                </div>
+                <div class="text-right pl-1">
+                  <div class="text-[9px] tracking-widest text-gray-500 uppercase">POURED · 注水</div>
+                  <div class="font-black text-white mt-0.5 leading-none" :class="isCompact ? 'text-2xl' : 'text-3xl lg:text-4xl'">
+                    {{ dispenser.telemetry.dispensed_ml }}<span class="text-xs text-cyan-400 ml-0.5">ml</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">
+                    {{ dispenser.isContinuous.value ? '連續' : dispenser.targetVolume.value + 'ml' }} · {{ dispenser.targetTemp.value }}°C
+                  </div>
+                </div>
+              </div>
+
+              <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden shrink-0">
+                <div class="h-full transition-all duration-150" :style="{ width: brewPct + '%', backgroundColor: dispenser.themeColor.value }"></div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-amber-950/15 border border-amber-500/25 p-2 space-y-1 shrink-0">
+              <div class="flex items-center justify-between text-[11px] px-0.5">
+                <span class="font-bold text-amber-300">☕ 一鍵配方</span>
+                <button @click="$emit('open-recipes')" class="text-[10px] text-cyan-300 hover:underline cursor-pointer">全部 ➔</button>
+              </div>
+              <div class="grid grid-cols-3 gap-1">
+                <button
+                  v-for="rec in dispenser.recipes.value.slice(0, 3)"
+                  :key="rec.id"
+                  :disabled="dispenser.isDispensing.value || (dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning)"
+                  @click="dispenser.startRecipe(rec)"
+                  class="p-1.5 rounded-xl bg-black/40 hover:bg-amber-500/15 border border-white/10 text-left transition cursor-pointer disabled:opacity-40"
+                >
+                  <div class="text-[11px] font-bold text-white truncate">{{ rec.icon }} {{ rec.name }}</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Precision Temp & Volume Steppers + Start/Stop -->
+          <div
+            class="col-span-7 h-full rounded-3xl bg-white/[0.025] border border-white/10 flex flex-col justify-between min-h-0"
+            :class="isCompact ? 'p-3 gap-2' : 'p-5 gap-4'"
+          >
+            <div class="rounded-2xl bg-white/[0.03] border border-white/10 space-y-2" :class="isCompact ? 'p-2' : 'p-3.5'">
+              <div class="flex items-center justify-between text-xs text-gray-300">
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">① 溫度微調</span>
+                <strong class="font-mono text-white" :class="isCompact ? 'text-lg' : 'text-2xl'">{{ dispenser.targetTemp.value }}°C</strong>
+              </div>
+              <div class="grid grid-cols-4 font-mono font-bold" :class="isCompact ? 'gap-1.5 text-xs' : 'gap-2.5 text-sm'">
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-5)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">-5°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">-1°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">+1°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(5)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">+5°</button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white/[0.03] border border-white/10 space-y-2" :class="isCompact ? 'p-2' : 'p-3.5'">
+              <div class="flex items-center justify-between text-xs text-gray-300">
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">② 注水量微調</span>
+                <strong class="font-mono text-white" :class="isCompact ? 'text-lg' : 'text-2xl'">{{ dispenser.isContinuous.value ? '連續' : dispenser.targetVolume.value + ' ml' }}</strong>
+              </div>
+              <div class="grid grid-cols-4 font-mono font-bold" :class="isCompact ? 'gap-1.5 text-xs' : 'gap-2.5 text-sm'">
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">-50</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-10)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">-10</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(10)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">+10</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40" :class="isCompact ? 'py-2' : 'py-3.5'">+50</button>
+              </div>
+            </div>
+
+            <dispense-core-button
+              :is-dispensing="dispenser.isDispensing.value"
+              :is-heating="dispenser.isHeating.value"
+              :is-locked="dispenser.isLocked.value"
+              :theme-color="dispenser.themeColor.value"
+              :target-temp="dispenser.targetTemp.value"
+              :recipe-runner="dispenser.recipeRunner.value"
+              :compact="isCompact"
+              @start-dispense="dispenser.triggerDispense"
+              @start-dispense-authorized="() => { dispenser.grantScaldAuthorization({ silentVoice: true }); dispenser.triggerDispense(); }"
+              @stop-dispense="() => dispenser.triggerEmergencyStop('USER_CLICK')"
+              @stop-recipe="dispenser.stopRecipe"
+              @request-unlock="dispenser.grantScaldAuthorization"
+              @request-wakeup="dispenser.wakeUpHost"
+            ></dispense-core-button>
+          </div>
+        </div>
+
+        <!-- Portrait Single-Screen Layout -->
+        <div
+          v-else
+          class="w-full mx-auto h-full flex flex-col justify-between select-none"
+          :class="layout && layout.isTablet ? 'max-w-2xl px-6 py-4 gap-4' : 'max-w-md px-3 py-2 gap-2.5'"
+        >
           <status-mini-bar
             :dispenser="dispenser"
             @open-engineering="(t) => $emit('open-engineering', t)"
@@ -8168,7 +9130,7 @@
             @open-recipes="$emit('open-recipes')"
           ></status-mini-bar>
 
-          <div class="rounded-3xl bg-black/80 border border-white/15 p-4 sm:p-5 space-y-3 shadow-2xl">
+          <div class="rounded-3xl bg-black/80 border border-white/15 p-4 sm:p-5 space-y-3 shadow-2xl shrink-0">
             <div class="flex items-center justify-between text-xs font-mono">
               <span class="px-2 py-0.5 rounded-full font-bold" :style="{ backgroundColor: dispenser.themeColor.value + '22', color: dispenser.themeColor.value }">
                 {{ (dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning)
@@ -8205,35 +9167,35 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
             <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-2.5 space-y-2">
               <div class="flex items-center justify-between text-xs text-gray-400">
-                <span>溫度微調</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">① 溫度微調</span>
                 <strong class="font-mono text-white text-sm">{{ dispenser.targetTemp.value }}°C</strong>
               </div>
               <div class="grid grid-cols-4 gap-1.5 font-mono text-xs font-bold">
-                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-5)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-5°</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-1°</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+1°</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(5)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+5°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-5)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-5°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(-1)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-1°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(1)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+1°</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepTemp(5)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+5°</button>
               </div>
             </div>
 
             <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-2.5 space-y-2">
               <div class="flex items-center justify-between text-xs text-gray-400">
-                <span>注水量微調</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">② 注水量微調</span>
                 <strong class="font-mono text-white text-sm">{{ dispenser.isContinuous.value ? '連續' : dispenser.targetVolume.value + ' ml' }}</strong>
               </div>
               <div class="grid grid-cols-4 gap-1.5 font-mono text-xs font-bold">
-                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-50</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-10)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-10</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepVol(10)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+10</button>
-                <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+50</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-50)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-50</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(-10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">-10</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(10)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+10</button>
+                <button :disabled="dispenser.isDispensing.value" @click="stepVol(50)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 cursor-pointer disabled:opacity-40">+50</button>
               </div>
             </div>
           </div>
 
-          <div class="rounded-2xl bg-amber-950/15 border border-amber-500/25 p-2.5 space-y-1.5">
+          <div class="rounded-2xl bg-amber-950/15 border border-amber-500/25 p-2.5 space-y-1.5 shrink-0">
             <div class="flex items-center justify-between text-xs px-1">
               <span class="font-bold text-amber-300">☕ 一鍵沖煮配方捷徑</span>
               <button @click="$emit('open-recipes')" class="text-[11px] text-cyan-300 hover:underline cursor-pointer">全部腳本 ➔</button>
@@ -8253,6 +9215,7 @@
           </div>
 
           <dispense-core-button
+            class="shrink-0"
             :is-dispensing="dispenser.isDispensing.value"
             :is-heating="dispenser.isHeating.value"
             :is-locked="dispenser.isLocked.value"
@@ -8272,9 +9235,12 @@
 
       const ThumbPanel = {
         components: { StatusMiniBar },
-        props: ['dispenser'],
+        props: ['dispenser', 'layout'],
         emits: ['open-engineering', 'open-preset-editor', 'open-recipes'],
         setup(props) {
+          const isLand = computed(() => Boolean(props.layout && props.layout.isLandscape));
+          const isCompact = computed(() => Boolean(props.layout && props.layout.isCompactHeight));
+
           const rotaryMode = ref('temp');
           const arcSvgRef = ref(null);
           const dragging = ref(false);
@@ -8364,17 +9330,136 @@
           });
 
           return {
+            isLand, isCompact,
             rotaryMode, arcSvgRef, trackArcPath, activeArcPath, knobPos,
             onArcDown, onArcMove, onArcUp, onThumbCoreDown, onThumbCoreClick, hold, coreRingOffset,
             thumbShortcuts, getStateLabelZh
           };
         },
         template: `
-        <div class="w-full max-w-md mx-auto px-3 py-2 flex flex-col justify-between space-y-3 select-none">
+        <!-- Landscape Rotary Controller Split Layout -->
+        <div
+          v-if="isLand"
+          class="w-full max-w-5xl mx-auto h-full grid grid-cols-12 items-stretch select-none"
+          :class="isCompact ? 'gap-2.5 p-2.5' : 'gap-4 p-4 lg:p-5'"
+        >
+          <!-- Left: Readout, Mode Switch & Quick Chips -->
+          <div class="col-span-5 flex flex-col justify-between gap-2 h-full min-h-0">
+            <status-mini-bar :dispenser="dispenser" :compact="true" @open-engineering="(t) => $emit('open-engineering', t)"></status-mini-bar>
+
+            <div
+              class="flex-1 min-h-0 rounded-3xl border bg-black/60 px-4 flex flex-col items-center justify-center text-center backdrop-blur-xl"
+              :class="isCompact ? 'py-2 space-y-1' : 'py-4 space-y-2'"
+              :style="{ borderColor: dispenser.themeColor.value + '50', boxShadow: '0 0 32px ' + dispenser.themeColor.value + '20' }"
+            >
+              <div class="text-xs font-bold" :style="{ color: dispenser.themeColor.value }">{{ getStateLabelZh(dispenser.telemetry.state) }}</div>
+              <div class="font-mono tabular-nums font-black text-white leading-none" :class="isCompact ? 'text-4xl' : 'text-5xl lg:text-6xl'">
+                {{ dispenser.isDispensing.value ? dispenser.telemetry.dispensed_ml : dispenser.targetTemp.value }}
+                <span :class="isCompact ? 'text-lg' : 'text-2xl'" :style="{ color: dispenser.themeColor.value }">{{ dispenser.isDispensing.value ? 'ml' : '°C' }}</span>
+              </div>
+              <div class="text-cyan-300 font-mono font-extrabold" :class="isCompact ? 'text-sm' : 'text-xl'">
+                {{ dispenser.isDispensing.value
+                  ? (dispenser.targetTemp.value + '°C')
+                  : (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml') }}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 bg-black/50 p-1 rounded-xl border border-white/10 text-xs font-bold shrink-0">
+              <button @click="rotaryMode = 'temp'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'temp' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">① 調水溫</button>
+              <button @click="rotaryMode = 'vol'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'vol' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">② 調水量</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 w-full shrink-0">
+              <button
+                v-for="(chip, idx) in thumbShortcuts"
+                :key="idx"
+                :disabled="dispenser.isDispensing.value"
+                @click="rotaryMode === 'temp' ? dispenser.setPresetTemp(chip.temp) : dispenser.setPresetVolume(chip.vol)"
+                class="rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-200 cursor-pointer disabled:opacity-40 transition active:scale-95"
+                :class="isCompact ? 'py-1.5' : 'py-2.5'"
+              >{{ rotaryMode === 'temp' ? (chip.name + ' ' + chip.temp + '°') : chip.label }}</button>
+            </div>
+          </div>
+
+          <!-- Right: Giant Rotary Arc & Central Trigger -->
+          <div
+            class="col-span-7 h-full rounded-3xl bg-white/[0.025] border border-white/10 flex flex-col items-center justify-center min-h-0"
+            :class="isCompact ? 'p-2 gap-1' : 'p-5 gap-4'"
+          >
+            <svg
+              ref="arcSvgRef"
+              viewBox="0 0 320 160"
+              class="w-full touch-none cursor-pointer"
+              :class="isCompact ? 'max-w-[235px]' : 'max-w-[330px]'"
+              @pointerdown="onArcDown"
+              @pointermove="onArcMove"
+              @pointerup="onArcUp"
+              @pointercancel="onArcUp"
+            >
+              <path :d="trackArcPath" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="14" stroke-linecap="round" />
+              <path v-if="activeArcPath" :d="activeArcPath" fill="none" :stroke="rotaryMode === 'temp' ? dispenser.themeColor.value : '#38BDF8'" stroke-width="14" stroke-linecap="round" />
+              <circle :cx="knobPos.x" :cy="knobPos.y" r="14" fill="#FFFFFF" :stroke="rotaryMode === 'temp' ? dispenser.themeColor.value : '#38BDF8'" stroke-width="4" />
+              <text x="160" y="138" text-anchor="middle" fill="#94A3B8" class="font-mono font-bold" style="font-size:13px">
+                {{ rotaryMode === 'temp' ? ('滑動調溫：' + dispenser.targetTemp.value + '°C (25~98°)') : ('滑動調量：' + (dispenser.isContinuous.value ? '連續出水' : dispenser.targetVolume.value + ' ml')) }}
+              </text>
+            </svg>
+
+            <div class="flex flex-col items-center">
+              <button
+                v-if="dispenser.recipeRunner.value && dispenser.recipeRunner.value.isRecipeRunning"
+                @click.stop="dispenser.stopRecipe"
+                class="rounded-full bg-red-600 border-4 border-red-300 text-white font-black shadow-[0_0_35px_rgba(239,68,68,0.75)] animate-pulse cursor-pointer"
+                :class="isCompact ? 'w-20 h-20 text-sm' : 'w-28 h-28 text-lg'"
+              >STOP<br><span class="text-[11px]">停腳本</span></button>
+              <button
+                v-else-if="dispenser.isDispensing.value"
+                @click.stop="dispenser.triggerEmergencyStop('USER_CLICK')"
+                class="rounded-full bg-red-600 border-4 border-red-300 text-white font-black shadow-[0_0_35px_rgba(239,68,68,0.75)] animate-pulse cursor-pointer"
+                :class="isCompact ? 'w-20 h-20 text-base' : 'w-28 h-28 text-xl'"
+              >STOP<br><span class="text-xs font-bold">停水</span></button>
+              <button
+                v-else
+                @click.stop="onThumbCoreClick"
+                @pointerdown.stop="onThumbCoreDown"
+                @pointerup.stop="hold.cancelHold('thumb-core')"
+                @pointerleave.stop="hold.cancelHold('thumb-core')"
+                @pointercancel.stop="hold.cancelHold('thumb-core')"
+                @contextmenu.prevent
+                class="relative rounded-full flex flex-col items-center justify-center font-black text-white shadow-2xl cursor-pointer transition active:scale-95"
+                :class="isCompact ? 'w-20 h-20' : 'w-28 h-28'"
+                :style="{ backgroundColor: dispenser.isLocked.value ? 'rgba(245,158,11,0.22)' : dispenser.themeColor.value + '28' }"
+              >
+                <svg viewBox="0 0 100 100" class="absolute inset-0 w-full h-full -rotate-90 pointer-events-none">
+                  <circle cx="50" cy="50" r="44" fill="none" :stroke="dispenser.isLocked.value ? '#F59E0B55' : dispenser.themeColor.value + '66'" stroke-width="5" />
+                  <circle
+                    v-if="dispenser.isLocked.value"
+                    cx="50" cy="50" r="44" fill="none" stroke="#FB7185" stroke-width="6" stroke-linecap="round"
+                    :stroke-dasharray="2 * Math.PI * 44"
+                    :stroke-dashoffset="coreRingOffset"
+                  />
+                </svg>
+                <span class="relative z-10 leading-tight" :class="isCompact ? 'text-sm' : 'text-lg'">
+                  {{ dispenser.isLocked.value ? (hold.activeHoldId.value === 'thumb-core' ? hold.holdProgress.value + '%' : '🔒長按') : '▶出水' }}
+                </span>
+                <span class="relative z-10 text-[10px] text-gray-300 mt-0.5">{{ dispenser.targetTemp.value }}°C</span>
+              </button>
+              <div v-if="hold.shortTapId.value === 'thumb-core'" class="text-xs text-amber-300 font-bold mt-1 animate-bounce">
+                請按住圓鈕 1 秒解鎖高溫出水
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Portrait Single-Screen Layout -->
+        <div
+          v-else
+          class="w-full mx-auto h-full flex flex-col justify-between select-none"
+          :class="layout && layout.isTablet ? 'max-w-xl px-5 py-4 gap-4' : 'max-w-md px-3 py-2 gap-2.5'"
+        >
           <status-mini-bar :dispenser="dispenser" :compact="true" @open-engineering="(t) => $emit('open-engineering', t)"></status-mini-bar>
 
           <div
-            class="w-full rounded-3xl border bg-black/60 px-5 py-4 text-center space-y-1.5 backdrop-blur-xl"
+            class="w-full rounded-3xl border bg-black/60 px-5 py-4 text-center space-y-1.5 backdrop-blur-xl shrink-0"
             :style="{ borderColor: dispenser.themeColor.value + '50', boxShadow: '0 0 32px ' + dispenser.themeColor.value + '20' }"
           >
             <div class="text-xs font-bold" :style="{ color: dispenser.themeColor.value }">{{ getStateLabelZh(dispenser.telemetry.state) }}</div>
@@ -8392,10 +9477,10 @@
             </div>
           </div>
 
-          <div class="rounded-3xl bg-white/[0.025] border border-white/10 p-3 flex flex-col items-center space-y-2.5">
+          <div class="flex-1 min-h-0 rounded-3xl bg-white/[0.025] border border-white/10 p-3 flex flex-col items-center justify-between gap-2">
             <div class="grid grid-cols-2 gap-2 w-full max-w-[240px] bg-black/50 p-1 rounded-xl border border-white/10 text-xs font-bold">
-              <button @click="rotaryMode = 'temp'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'temp' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">🌡️ 調水溫</button>
-              <button @click="rotaryMode = 'vol'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'vol' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">💧 調水量</button>
+              <button @click="rotaryMode = 'temp'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'temp' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">① 調水溫</button>
+              <button @click="rotaryMode = 'vol'" class="py-1.5 rounded-lg transition cursor-pointer" :class="rotaryMode === 'vol' ? 'bg-cyan-500 text-black shadow' : 'text-gray-400 hover:text-white'">② 調水量</button>
             </div>
 
             <svg
@@ -8471,8 +9556,8 @@
       };
 
       const StyleAndVoiceModal = {
-        props: ['dispenser'],
-        emits: ['close'],
+        props: ['dispenser', 'layout', 'layoutPref'],
+        emits: ['close', 'set-layout-pref'],
         setup() {
           const hours = Array.from({ length: 24 }, (_, i) => i);
           return { DASHBOARD_STYLES, hours };
@@ -8486,13 +9571,33 @@
             <div class="flex items-center justify-between pb-3 border-b border-white/10">
               <div>
                 <h2 class="text-base sm:text-lg font-extrabold text-white">🎨 控制面板樣式 & 🔊 語音提醒設定</h2>
-                <p class="text-[11px] text-cyan-400/80 font-mono">即時切換 6 種錶盤樣式與離線雙軌語音播報</p>
+                <p class="text-[11px] text-cyan-400/80 font-mono">即時切換 6 種錶盤樣式、顯示模式與離線雙軌語音</p>
               </div>
               <button @click="$emit('close')" class="text-gray-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 cursor-pointer text-lg">✕</button>
             </div>
 
             <div class="flex-1 overflow-y-auto py-3.5 pr-1 space-y-5">
-              <div class="space-y-2">
+              <!-- Display Shell Mode (Auto / Controller / Desktop Web) -->
+              <div v-if="layout" class="space-y-2">
+                <div class="text-xs font-bold text-gray-300 flex items-center justify-between">
+                  <span>顯示外殼模式</span>
+                  <span class="text-[11px] text-cyan-400 font-mono">{{ layout.profileLabel }}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    v-for="opt in [{id:'auto',label:'自動偵測',desc:'手機平板自動變控制器'},{id:'controller',label:'純控制器',desc:'全螢幕無網頁頁尾'},{id:'web',label:'完整網頁',desc:'顯示監控頂欄與頁尾'}]"
+                    :key="opt.id"
+                    @click="$emit('set-layout-pref', opt.id)"
+                    class="p-2.5 rounded-xl border text-center transition cursor-pointer"
+                    :class="layoutPref === opt.id ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-white/[0.03] border-white/10 text-gray-300 hover:bg-white/[0.07]'"
+                  >
+                    <div class="text-xs font-extrabold">{{ opt.label }}</div>
+                    <div class="text-[9px] text-gray-400 mt-0.5">{{ opt.desc }}</div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2" :class="layout ? 'pt-3 border-t border-white/10' : ''">
                 <div class="text-xs font-bold text-gray-300 flex items-center justify-between">
                   <span>選擇主控制錶盤樣式 (共用所有安全防護)</span>
                   <span class="text-[11px] text-cyan-400 font-mono">即時切換</span>
@@ -8611,6 +9716,28 @@
         setup() {
           const dispenser = useDispenser();
           const isLandscape = ref(false);
+          const layoutPref = ref((() => {
+            try {
+              const saved = localStorage.getItem('flow_touch_layout_pref');
+              return (saved === 'auto' || saved === 'controller' || saved === 'web') ? saved : 'auto';
+            } catch (e) {
+              return 'auto';
+            }
+          })());
+          const showControllerDrawer = ref(false);
+          const layout = reactive({
+            width: typeof window !== 'undefined' ? window.innerWidth : 1024,
+            height: typeof window !== 'undefined' ? window.innerHeight : 768,
+            isLandscape: false,
+            isPhone: false,
+            isTablet: false,
+            isDesktop: true,
+            isCompactHeight: false,
+            isControllerMode: false,
+            isFullscreen: false,
+            canUseFullscreen: false,
+            profileLabel: '🖥️ 電腦寬螢幕'
+          });
           const isSoundOn = computed(() => dispenser.soundMode.value !== 'mute');
           const showStyleModal = ref(false);
           const currentStyleMeta = computed(() =>
@@ -8638,11 +9765,95 @@
             audioHaptics.playClick();
           }
 
+          function openControllerDrawer() {
+            showControllerDrawer.value = true;
+            audioHaptics.playClick();
+          }
+
           function checkStandalone() {
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+              window.matchMedia('(display-mode: fullscreen)').matches ||
               window.navigator.standalone === true ||
               document.referrer.includes('android-app://');
             isAppInstalled.value = isStandalone;
+          }
+
+          function updateViewport() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const shortSide = Math.min(w, h);
+            const longSide = Math.max(w, h);
+            const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+              (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && shortSide <= 1100);
+            const land = w > h * 1.05;
+            const phone = shortSide < 600;
+            const tablet = !phone && ((isCoarse && longSide <= 1400) || (!isCoarse && w < 1024));
+            const desktop = !phone && !tablet;
+            const compactHeight = h <= 520;
+            const fsActive = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            const canFs = Boolean(document.documentElement && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen));
+            const controllerMode = layoutPref.value === 'controller'
+              ? true
+              : (layoutPref.value === 'web'
+                ? false
+                : (phone || tablet || isAppInstalled.value || fsActive));
+
+            layout.width = w;
+            layout.height = h;
+            layout.isLandscape = land;
+            layout.isPhone = phone;
+            layout.isTablet = tablet;
+            layout.isDesktop = desktop;
+            layout.isCompactHeight = compactHeight;
+            layout.isFullscreen = fsActive;
+            layout.canUseFullscreen = canFs;
+            layout.isControllerMode = controllerMode;
+            if (phone) {
+              layout.profileLabel = land ? '📱 手機橫放' : '📱 手機直放';
+            } else if (tablet) {
+              layout.profileLabel = land ? '📟 平板橫放' : '📟 平板直放';
+            } else {
+              layout.profileLabel = '🖥️ 電腦寬螢幕';
+            }
+            isLandscape.value = land;
+          }
+
+          function setLayoutPref(mode) {
+            const valid = (mode === 'auto' || mode === 'controller' || mode === 'web') ? mode : 'auto';
+            layoutPref.value = valid;
+            try { localStorage.setItem('flow_touch_layout_pref', valid); } catch (e) { }
+            updateViewport();
+            audioHaptics.playClick();
+          }
+
+          function enterControllerMode() {
+            setLayoutPref('controller');
+          }
+
+          async function toggleFullscreen() {
+            audioHaptics.playClick();
+            const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            if (isFs) {
+              try {
+                if (document.exitFullscreen) await document.exitFullscreen();
+                else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+              } catch (e) { }
+              updateViewport();
+              return;
+            }
+            const el = document.documentElement;
+            const req = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+            if (req) {
+              try {
+                await req.call(el);
+                updateViewport();
+                return;
+              } catch (e) {
+                console.warn('[Fullscreen] request failed, showing install guide:', e);
+              }
+            }
+            showControllerDrawer.value = false;
+            showInstallModal.value = true;
           }
 
           async function handleInstallApp() {
@@ -8679,7 +9890,7 @@
           }
 
           function updateOrientation() {
-            isLandscape.value = window.innerWidth > window.innerHeight && window.innerWidth >= 768;
+            updateViewport();
           }
 
           function toggleSound() {
@@ -8728,10 +9939,12 @@
           }
 
           onMounted(() => {
-            updateOrientation();
-            window.addEventListener('resize', updateOrientation);
-
             checkStandalone();
+            updateViewport();
+            window.addEventListener('resize', updateViewport);
+            window.addEventListener('orientationchange', updateViewport);
+            document.addEventListener('fullscreenchange', updateViewport);
+            document.addEventListener('webkitfullscreenchange', updateViewport);
             isIOSDevice.value = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
             window.addEventListener('beforeinstallprompt', (e) => {
@@ -8744,6 +9957,7 @@
               isAppInstalled.value = true;
               deferredInstallPrompt.value = null;
               showInstallModal.value = false;
+              updateViewport();
               console.log('[PWA] Application successfully installed');
             });
 
@@ -8763,12 +9977,22 @@
           });
 
           onUnmounted(() => {
-            window.removeEventListener('resize', updateOrientation);
+            window.removeEventListener('resize', updateViewport);
+            window.removeEventListener('orientationchange', updateViewport);
+            document.removeEventListener('fullscreenchange', updateViewport);
+            document.removeEventListener('webkitfullscreenchange', updateViewport);
           });
 
           return {
             dispenser,
             isLandscape,
+            layout,
+            layoutPref,
+            setLayoutPref,
+            enterControllerMode,
+            toggleFullscreen,
+            showControllerDrawer,
+            openControllerDrawer,
             isSoundOn,
             showStyleModal,
             currentStyleMeta,

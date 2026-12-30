@@ -2111,7 +2111,7 @@ void setup() {
 
   log_i("\n==============================================");
   log_i("  SHIBURG WORKS - Flow Touch Gateway (ESP32-S3)");
-  log_i("  Framework Version: 1.6.9 (FlowTouch SDK)");
+  log_i("  Framework Version: 1.7.0 (FlowTouch SDK)");
   log_i("==============================================");
 
   // Physical Emergency Button (GPIO 0)

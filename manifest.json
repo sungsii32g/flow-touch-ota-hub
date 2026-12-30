@@ -1,30 +1,30 @@
 {
   "schema_version": 2,
-  "version": "1.6.9",
-  "tag": "v1.6.9",
-  "security_version": 1060999,
+  "version": "1.7.0",
+  "tag": "v1.7.0",
+  "security_version": 1070099,
   "channel": "stable",
-  "published_at": "2026-11-30T01:32:08Z",
+  "published_at": "2026-12-30T09:52:13Z",
   "min_nvs_schema": 1,
   "sdk_abi": "voca_rf_sdk_v1",
   "firmware": {
-    "file": "firmware_v1.6.9.bin",
-    "url": "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.6.9/firmware_v1.6.9.bin",
-    "sha256": "1acc635ed7ebe3f40019dcc36ab8c4c858e074d1dc2097bf58bf9073470d2c7b",
+    "file": "firmware_v1.7.0.bin",
+    "url": "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.7.0/firmware_v1.7.0.bin",
+    "sha256": "8918b553bef1b1222ba40dde9fa18e2762f751a6d3a5618b947183acd9ce7cc2",
     "size": 1423120
   },
   "littlefs": {
-    "file": "littlefs_v1.6.9.bin",
-    "url": "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.6.9/littlefs_v1.6.9.bin",
-    "sha256": "8253c8b6073a205dfee452148dd8aaacdafd47cf588151705e683baf9ee203b7",
+    "file": "littlefs_v1.7.0.bin",
+    "url": "https://github.com/sungsii32g/flow-touch-ota-hub/releases/download/v1.7.0/littlefs_v1.7.0.bin",
+    "sha256": "c4d9e4309408ed65bf795860772cde55f7a0d3acfe91d0028a80b74ce2470401",
     "size": 3538944
   },
   "signing": {
     "algorithm": "ES256",
     "key_id": "k1",
     "payload_format": "SHIBURG-OTA-V1",
-    "payload_sha256": "6593592b35fce04c1f59d75fc0b575e60f870649d0073f541ad441547f20c2b1",
-    "signature_b64": "MEYCIQCwZpSZfj4MDjZGOwkMStaoKEch6xCJRiIH7iCCrhxHlQIhAO8TnoKi6dJq3NYtIzd6hmbKGnUA8+T/ijq2lxA/RK7R",
-    "signed_at": "2026-11-30T01:32:08.431Z"
+    "payload_sha256": "4479b931fe58395a3cfeae65a1121ab14d689bda77fef0474266135a06249603",
+    "signature_b64": "MEUCIEOINCZi7i+RbiEX+WoD7yg2OjBoa0tlBTobvMhn14TIAiEA1pmoHv6LTnvjevgzcf6lgJUio3c92LHpHQpyULynK4c=",
+    "signed_at": "2026-12-30T09:52:13.753Z"
   }
 }
